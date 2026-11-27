@@ -1072,28 +1072,93 @@ const runKoraCommand = (code: string) => {
             >
               Snap
             </button>
-            <button
-              type="button"
-              onClick={() => {
-    setSelectedKoraCode(k.code);
-    spawnDesignerToolShape(k.iconId || "rect", `${k.code} • ${k.name}`);
-  }}
-                      className={`h-7 rounded flex items-center justify-center transition ${
-                        active
-                          ? "bg-amber-500 text-slate-950"
-                          : "bg-[#15181f] text-[#9aa3b2] hover:bg-[#252a34] hover:text-white"
-                      }`}
-                    >
-                      <span className="inline-flex flex-col items-center justify-center leading-none">
-                        {String(s?.name || "Layer")}
-                      </span>
-                    </button>
-                  );
+          </div>
+        </div>
+        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[215px_1fr_250px] gap-3 p-3 overflow-hidden">
+          <div className="bg-[#161920] border border-[#2a2f3a] rounded p-2 space-y-1 overflow-y-auto min-h-0">
+            <div className="text-[11px] font-semibold text-[#9aa4b5] px-1 pb-1">CAD Tools</div>
+            {TOOL_LIST.map((tItem) => (
+              <button
+                key={tItem.id}
+                type="button"
+                onClick={() => {
+                  setTool(tItem.id);
+                  if (tItem.id === "duplicate" && selectedId) {
+                    const found = shapes.find((s) => s.id === selectedId);
+                    if (found) {
+                      const copy = { ...found, id: found.id + "_copy_" + Date.now(), name: (found.name || found.type) + " Copy", x: (found.x ?? 180) + 18, y: (found.y ?? 140) + 18 };
+                      setShapes((prev) => [...prev, copy]);
+                      setSelectedId(copy.id);
+                      onStatus("Duplicated " + copy.name);
+                    }
+                  } else if (tItem.id === "eraser" && selectedId) {
+                    setShapes((prev) => prev.filter((s) => s.id !== selectedId));
+                    setSelectedId(null);
+                    onStatus("Deleted selected layer");
+                  }
+                }}
+                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs ` + (tool === tItem.id ? "bg-amber-500 text-slate-950 font-semibold" : "bg-[#1e232d] text-[#cbd5e1] hover:bg-[#272d3a]")}
+              >
+                <span className="inline-flex items-center gap-2 truncate">
+                  <span className="font-mono text-[10px] px-1 py-0.5 rounded bg-black/25">{tItem.key}</span>
+                  <span className="truncate">{tItem.label}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+          <div className="bg-[#262b34] border border-[#353c49] rounded p-3 flex items-center justify-center min-h-0 overflow-hidden">
+            <svg
+              ref={svgRef}
+              width={ARTBOARD_W}
+              height={ARTBOARD_H}
+              viewBox={vbX + " " + vbY + " " + vbW + " " + vbH}
+              onPointerDown={onDown}
+              onPointerMove={onMove}
+              onPointerUp={onUp}
+              onDoubleClick={() => { if (multiPoints.length > 0) commitMultiPointShape(); }}
+              className="bg-white shadow-lg touch-none w-full h-full max-h-[78vh]"
+            >
+              {showGrid && <rect width={ARTBOARD_W} height={ARTBOARD_H} fill="#ffffff" stroke="#e2e8f0" />}
+              {shapes.map((s) => renderVectorShape(s, s.id === selectedId, handleShapePointerDown))}
+              {draft && renderVectorShape(draft)}
+              {draft && mirrorSymmetry && renderVectorShape(mirrorShape(draft))}
+            </svg>
+          </div>
+          <div className="bg-[#161920] border border-[#2a2f3a] rounded p-3 text-xs flex flex-col gap-3 min-h-0 overflow-hidden">
+            <div className="flex flex-col min-h-0 flex-1">
+              <div className="font-semibold text-[#cbd5e1] pb-1.5 shrink-0">KORA Specs ({KORA_ICON_LIST.length})</div>
+              <div className="overflow-y-auto space-y-1 pr-1 min-h-0 flex-1">
+                {KORA_ICON_LIST.map((kItem) => (
+                  <button
+                    key={kItem.code}
+                    type="button"
+                    onClick={() => { setSelectedKoraCode(kItem.code); setTool(kItem.iconId); onStatus(kItem.code + " - " + kItem.name); }}
+                    className={`w-full text-left px-2 py-1 rounded truncate ` + (selectedKoraCode === kItem.code ? "bg-amber-500/20 text-amber-300 border border-amber-500/40" : "bg-[#1e232d] text-[#cbd5e1] hover:bg-[#272d3a]")}
+                  >
+                    <span className="font-mono text-[10px] mr-1.5 opacity-80">{kItem.code}</span>
+                    <span>{kItem.name}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="flex flex-col min-h-0 flex-1 border-t border-[#2a2f3a] pt-2">
+              <div className="font-semibold text-[#cbd5e1] pb-1.5 shrink-0">Layers ({shapes.length})</div>
+              <div className="overflow-y-auto space-y-1 pr-1 min-h-0 flex-1">
+                {shapes.map((sh) => (
+                  <button
+                    key={sh.id}
+                    type="button"
+                    onClick={() => setSelectedId(sh.id)}
+                    className={`w-full text-left px-2 py-1 rounded truncate ` + (selectedId === sh.id ? "bg-amber-500/20 text-amber-300" : "bg-[#1e232d] text-[#cbd5e1]")}
+                  >
+                    {sh.name || sh.type}
+                  </button>
                 ))}
               </div>
             </div>
           </div>
         </div>
+      </div>
     );
   }
 
