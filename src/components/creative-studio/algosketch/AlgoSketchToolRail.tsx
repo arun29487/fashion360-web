@@ -1,6 +1,7 @@
-"use client";
+﻿"use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useMemo, useState } from "react";
+import { AlgoSketchToolIcon } from "./AlgoSketchToolIcon";
 import {
   SKETCH_TOOLS_107,
   SketchToolId,
@@ -14,6 +15,41 @@ interface AlgoSketchToolRailProps {
   isLightTheme?: boolean;
 }
 
+const CORE_ILLUSTRATOR_TOOLS: SketchToolId[] = [
+  "select",
+  "direct_select",
+  "lasso_select",
+  "magic_wand_select",
+  "pen",
+  "pencil",
+  "curvature",
+  "stitch",
+  "seam_allowance",
+  "grainline",
+  "notch",
+  "rect",
+  "rounded_rect",
+  "ellipse",
+  "polygon",
+  "line",
+  "arc",
+  "rotate",
+  "reflect_copy",
+  "scale",
+  "scissors",
+  "knife",
+  "join",
+  "shape_builder",
+  "dimension_pom",
+  "type",
+  "eyedropper",
+  "colorway_swap",
+  "pan",
+  "zoom",
+  "snap_toggle",
+  "mirror_toggle",
+];
+
 const GROUP_ORDER: ("ALL" | ToolGroupId)[] = [
   "ALL",
   "SELECTION_TRANSFORM",
@@ -25,73 +61,37 @@ const GROUP_ORDER: ("ALL" | ToolGroupId)[] = [
   "VIEW_ARTBOARD",
 ];
 
-function toolBadgeText(id: SketchToolId, label: string): string {
-  if (id === "select") return "V";
-  if (id === "direct_select") return "A";
-  if (id === "pen") return "P";
-  if (id === "curvature") return "CV";
-  if (id === "pencil") return "N";
-  if (id === "line") return "/";
-  if (id === "arc") return "ARC";
-  if (id === "rect") return "R";
-  if (id === "rounded_rect") return "RR";
-  if (id === "ellipse") return "O";
-  if (id === "polygon") return "PLY";
-  if (id === "star") return "STR";
-  if (id === "stitch") return "ST";
-  if (id === "seam_allowance") return "SA";
-  if (id === "grainline") return "GL";
-  if (id === "notch") return "NTC";
-  if (id === "eyedropper") return "I";
-  if (id === "dimension_pom") return "POM";
-  if (id === "type") return "T";
-  if (id === "pan") return "H";
-  if (id === "zoom") return "Z";
-  return label
-    .split(/[\s/]+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase() ?? "")
-    .join("");
-}
-
 export default function AlgoSketchToolRail({
   activeTool,
   onSelectTool,
   isLightTheme = false,
 }: AlgoSketchToolRailProps) {
-  const railRef = useRef<HTMLElement | null>(null);
-  const [railWidth, setRailWidth] = useState<number>(200);
+  const [showAllTools, setShowAllTools] = useState<boolean>(false);
+  const [showFilters, setShowFilters] = useState<boolean>(false);
   const [query, setQuery] = useState<string>("");
   const [selectedGroup, setSelectedGroup] = useState<"ALL" | ToolGroupId>("ALL");
-  const [showFilters, setShowFilters] = useState<boolean>(false);
-  const [manualLabelMode, setManualLabelMode] = useState<
-    "AUTO" | "LABELS" | "ICONS"
-  >("AUTO");
 
-  useEffect(() => {
-    const el = railRef.current;
-    if (!el) return;
-    setRailWidth(el.clientWidth || 200);
-    const observer = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        setRailWidth(Math.round(entry.contentRect.width));
-      }
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
+  const toolById = useMemo(() => {
+    const map = new Map<SketchToolId, (typeof SKETCH_TOOLS_107)[number]>();
+    for (const tool of SKETCH_TOOLS_107) {
+      map.set(tool.id, tool);
+    }
+    return map;
   }, []);
 
-  const showLabels =
-    manualLabelMode === "LABELS"
-      ? true
-      : manualLabelMode === "ICONS"
-      ? false
-      : railWidth >= 125;
+  const coreTools = useMemo(() => {
+    return CORE_ILLUSTRATOR_TOOLS.map((id) => toolById.get(id)).filter(
+      (item): item is NonNullable<typeof item> => Boolean(item)
+    );
+  }, [toolById]);
 
-  const visibleTools = useMemo(() => {
+  const displayedTools = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return SKETCH_TOOLS_107.filter((t) => {
+    const source = showAllTools || q || selectedGroup !== "ALL"
+      ? SKETCH_TOOLS_107
+      : coreTools;
+
+    return source.filter((t) => {
       const groupOk = selectedGroup === "ALL" || t.group === selectedGroup;
       if (!groupOk) return false;
       if (!q) return true;
@@ -101,11 +101,12 @@ export default function AlgoSketchToolRail({
         (t.shortcut && t.shortcut.toLowerCase().includes(q))
       );
     });
-  }, [query, selectedGroup]);
+  }, [coreTools, query, selectedGroup, showAllTools]);
 
   const railBg = isLightTheme
-    ? "bg-[#f2eee4] border-[#d8d0c1] text-[#1d211e]"
+    ? "bg-[#f3efe6] border-[#d8d0c1] text-[#1d211e]"
     : "bg-slate-900 border-slate-800 text-slate-100";
+  const mutedText = isLightTheme ? "text-[#6d6559]" : "text-slate-400";
   const inputBg = isLightTheme
     ? "bg-white border-[#bfb6a4] text-[#1d211e] placeholder:text-[#786f63]"
     : "bg-slate-950 border-slate-700 text-slate-100 placeholder:text-slate-500";
@@ -114,41 +115,48 @@ export default function AlgoSketchToolRail({
     : "bg-slate-950/70 border-slate-800 text-slate-300 hover:bg-slate-800";
   const activeBtn = isLightTheme
     ? "bg-[#2f4538] border-[#2f4538] text-white"
-    : "bg-amber-500 border-amber-400 text-slate-950";
+    : "bg-emerald-600 border-emerald-500 text-white";
+
+  const activeToolObj = toolById.get(activeTool);
 
   return (
     <aside
-      ref={railRef}
       aria-label="CAD & Pattern Tools"
       className={`flex h-full w-full min-h-0 flex-col border-r font-sans text-[11px] font-medium ${railBg}`}
     >
       <div className="shrink-0 space-y-1 border-b border-slate-500/20 p-1">
-        <div
-          className={`flex h-7 w-full items-center justify-center rounded border px-1.5 text-center text-[11px] font-semibold ${inactiveBtn}`}
-          title="All active CAD, seam, trim, and POM tools (silhouette blocks managed via +300 Silhouettes)"
-        >
-          Tools ({SKETCH_TOOLS_107.length})
+        <div className="grid grid-cols-2 gap-1">
+          <button
+            type="button"
+            onClick={() => setShowAllTools((v) => !v)}
+            title="Toggle Core Illustrator Tools vs All CAD Tools"
+            className={`h-6 truncate rounded border px-1 text-[10px] font-semibold transition ${
+              showAllTools ? activeBtn : inactiveBtn
+            }`}
+          >
+            {showAllTools ? "Core" : "All"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowFilters((v) => !v)}
+            title="Search or filter tools"
+            className={`h-6 truncate rounded border px-1 text-[10px] font-medium transition ${
+              showFilters ? activeBtn : inactiveBtn
+            }`}
+          >
+            {showFilters ? "Hide" : "Find"}
+          </button>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowFilters((v) => !v)}
-          title="Filter or toggle tool labels"
-          className={`h-7 w-full rounded border px-1.5 text-center text-[11px] font-medium ${
-            showFilters ? activeBtn : inactiveBtn
-          }`}
-        >
-          {showFilters ? "Close" : "Filter"}
-        </button>
-
         {showFilters && (
-          <>
+          <div className="space-y-1 pt-0.5">
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search..."
-              className={`h-7 w-full rounded border px-1.5 text-[11px] font-normal outline-none ${inputBg}`}
+              placeholder="Tool..."
+              className={`h-6 w-full rounded border px-1.5 text-[10px] font-normal outline-none ${inputBg}`}
             />
             <select
               value={selectedGroup}
@@ -156,7 +164,7 @@ export default function AlgoSketchToolRail({
                 setSelectedGroup(e.target.value as "ALL" | ToolGroupId)
               }
               aria-label="Filter tool group"
-              className={`h-7 w-full rounded border px-1 text-[11px] font-normal outline-none ${inputBg}`}
+              className={`h-6 w-full rounded border px-1 text-[10px] font-normal outline-none ${inputBg}`}
             >
               {GROUP_ORDER.map((grp) => (
                 <option key={grp} value={grp}>
@@ -164,58 +172,59 @@ export default function AlgoSketchToolRail({
                 </option>
               ))}
             </select>
-            <button
-              type="button"
-              onClick={() =>
-                setManualLabelMode((prev) =>
-                  prev === "AUTO" ? (showLabels ? "ICONS" : "LABELS") : "AUTO"
-                )
-              }
-              className={`h-7 w-full rounded border px-1.5 text-center text-[11px] font-medium ${inactiveBtn}`}
-            >
-              {showLabels ? "Icons Only" : "Show Names"}
-            </button>
-          </>
+          </div>
         )}
       </div>
 
-      <div className="min-h-0 flex-1 space-y-1 overflow-y-auto p-1">
-        {visibleTools.length === 0 ? (
-          <div className="py-6 text-center text-[11px] opacity-65">No match</div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-1 py-1.5">
+        {displayedTools.length === 0 ? (
+          <div className="py-4 text-center text-[10px] opacity-65">
+            No match
+          </div>
         ) : (
-          visibleTools.map((t) => {
-            const isActive = activeTool === t.id;
-            const badge = toolBadgeText(t.id, t.label);
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => onSelectTool(t.id)}
-                title={`${t.label}${t.shortcut ? ` (${t.shortcut})` : ""}`}
-                className={`flex h-7 w-full items-center gap-2 rounded border px-1.5 text-[11px] font-medium transition ${
-                  isActive ? activeBtn : inactiveBtn
-                } ${showLabels ? "justify-start text-left" : "justify-center"}`}
-              >
-                <span
-                  className={`inline-flex h-5 w-7 shrink-0 items-center justify-center rounded text-[11px] font-medium ${
-                    isActive ? "bg-white/15" : "bg-black/5"
+          <div className="grid grid-cols-2 justify-items-center gap-1">
+            {displayedTools.map((t) => {
+              const isActive = activeTool === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => onSelectTool(t.id)}
+                  aria-label={t.label}
+                  title={`${t.label}${t.shortcut ? ` (${t.shortcut})` : ""}`}
+                  className={`inline-flex h-7 w-7 items-center justify-center rounded-md transition hover:scale-105 ${
+                    isActive
+                      ? "bg-emerald-600/20 ring-2 ring-emerald-500"
+                      : "hover:bg-slate-500/10"
                   }`}
                 >
-                  {badge}
-                </span>
-                {showLabels && (
-                  <span className="min-w-0 flex-1 truncate text-[11px] font-medium">
-                    {t.label}
-                  </span>
-                )}
-                {showLabels && t.shortcut && (
-                  <span className="shrink-0 text-[11px] font-normal opacity-65">
-                    {t.shortcut}
-                  </span>
-                )}
-              </button>
-            );
-          })
+                  <AlgoSketchToolIcon
+                    toolId={t.id}
+                    group={t.group}
+                    size={20}
+                    active={isActive}
+                  />
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <div className="shrink-0 border-t border-slate-500/20 px-1 py-2">
+        <div className="flex items-center justify-center">
+          <div className="relative h-6 w-6">
+            <div className="h-4 w-4 rounded-[3px] border border-white/60 bg-amber-400 shadow-xs" />
+            <div className="absolute bottom-0 right-0 h-4 w-4 rounded-[3px] border border-white/60 bg-sky-500 shadow-xs" />
+          </div>
+        </div>
+        {activeToolObj && (
+          <div
+            className={`mt-1 truncate px-0.5 text-center text-[9px] leading-tight ${mutedText}`}
+            title={activeToolObj.label}
+          >
+            {activeToolObj.label.replace(" Tool", "")}
+          </div>
         )}
       </div>
     </aside>

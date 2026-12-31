@@ -4,15 +4,23 @@ import React, { useState } from "react";
 
 export type StudioDocUnit = "cm" | "in" | "px";
 
+export type DocBoardLayoutMode = "SINGLE" | "FRONT_BACK_PAIR" | "MULTI_BOARD";
+
 export interface StudioDocumentPreset {
   id: string;
   title: string;
   subtitle: string;
-  category: "GARMENT_FLAT" | "TECH_PACK" | "BRAND_ICON" | "PRINT_MARKER";
+  category:
+    | "GARMENT_FLAT"
+    | "TECH_PACK"
+    | "BRAND_ICON"
+    | "PRINT_MARKER"
+    | "AOP_SWATCH";
   width: number;
   height: number;
   unit: StudioDocUnit;
   artboards: number;
+  boardLayout: DocBoardLayoutMode;
   seamAllowanceMm: number;
   defaultStyleCode: string;
 }
@@ -33,6 +41,7 @@ export interface NewDocumentConfig {
   height: number;
   unit: StudioDocUnit;
   artboards: number;
+  boardLayout?: DocBoardLayoutMode;
   seamAllowanceMm: number;
 }
 
@@ -56,8 +65,22 @@ export const ALGOSKETCH_DOC_PRESETS: StudioDocumentPreset[] = [
     height: 620,
     unit: "px",
     artboards: 2,
+    boardLayout: "FRONT_BACK_PAIR",
     seamAllowanceMm: 12,
     defaultStyleCode: "AW-SS27-PL01",
+  },
+  {
+    id: "preset-knit-block-sheet",
+    title: "Knit & Lounge Block Sheet",
+    subtitle: "Standard flat drafting sheet for tees, joggers & sleepwear",
+    category: "GARMENT_FLAT",
+    width: 960,
+    height: 640,
+    unit: "px",
+    artboards: 2,
+    boardLayout: "FRONT_BACK_PAIR",
+    seamAllowanceMm: 10,
+    defaultStyleCode: "AW-SS27-KN02",
   },
   {
     id: "preset-techpack-pom",
@@ -68,8 +91,35 @@ export const ALGOSKETCH_DOC_PRESETS: StudioDocumentPreset[] = [
     height: 29.7,
     unit: "cm",
     artboards: 2,
+    boardLayout: "MULTI_BOARD",
     seamAllowanceMm: 10,
     defaultStyleCode: "AW-SS27-TP01",
+  },
+  {
+    id: "preset-a4-spec-sheet",
+    title: "A4 Spec & Grading Sheet",
+    subtitle: "Compact spec sheet for fit comments & POM grading",
+    category: "TECH_PACK",
+    width: 29.7,
+    height: 21,
+    unit: "cm",
+    artboards: 1,
+    boardLayout: "SINGLE",
+    seamAllowanceMm: 10,
+    defaultStyleCode: "AW-SS27-A401",
+  },
+  {
+    id: "preset-aop-swatch-grid",
+    title: "AOP & Swatch Repeat Board",
+    subtitle: "Square repeat tile board for all-over print & knit structures",
+    category: "AOP_SWATCH",
+    width: 1200,
+    height: 1200,
+    unit: "px",
+    artboards: 1,
+    boardLayout: "SINGLE",
+    seamAllowanceMm: 12,
+    defaultStyleCode: "AW-AOP-01",
   },
   {
     id: "preset-brand-logo-icon",
@@ -80,6 +130,7 @@ export const ALGOSKETCH_DOC_PRESETS: StudioDocumentPreset[] = [
     height: 800,
     unit: "px",
     artboards: 1,
+    boardLayout: "SINGLE",
     seamAllowanceMm: 5,
     defaultStyleCode: "AW-TRIM-01",
   },
@@ -92,6 +143,7 @@ export const ALGOSKETCH_DOC_PRESETS: StudioDocumentPreset[] = [
     height: 36,
     unit: "in",
     artboards: 1,
+    boardLayout: "SINGLE",
     seamAllowanceMm: 15,
     defaultStyleCode: "AW-PRT-01",
   },
@@ -148,6 +200,9 @@ export default function AlgoSketchHomeModal({
   const [artboards, setArtboards] = useState<number>(
     ALGOSKETCH_DOC_PRESETS[0].artboards
   );
+  const [boardLayout, setBoardLayout] = useState<DocBoardLayoutMode>(
+    ALGOSKETCH_DOC_PRESETS[0].boardLayout
+  );
   const [seamAllowanceMm, setSeamAllowanceMm] = useState<number>(
     ALGOSKETCH_DOC_PRESETS[0].seamAllowanceMm
   );
@@ -160,11 +215,30 @@ export default function AlgoSketchHomeModal({
     setHeight(preset.height);
     setUnit(preset.unit);
     setArtboards(preset.artboards);
+    setBoardLayout(preset.boardLayout);
     setSeamAllowanceMm(preset.seamAllowanceMm);
+  };
+
+  const handleBoardLayoutChange = (nextLayout: DocBoardLayoutMode) => {
+    setBoardLayout(nextLayout);
+    if (nextLayout === "SINGLE") {
+      setArtboards(1);
+    } else if (nextLayout === "FRONT_BACK_PAIR") {
+      setArtboards(2);
+    } else if (artboards < 2) {
+      setArtboards(2);
+    }
   };
 
   const handleSubmitNewDoc = (e: React.FormEvent) => {
     e.preventDefault();
+    const resolvedBoards =
+      boardLayout === "SINGLE"
+        ? 1
+        : boardLayout === "FRONT_BACK_PAIR"
+        ? 2
+        : Math.max(1, Math.min(8, Math.round(artboards || 2)));
+
     onCreateDocument({
       title: docTitle.trim() || "Untitled Garment Flat",
       styleCode: styleCode.trim() || "AW-SS27-NEW",
@@ -172,7 +246,8 @@ export default function AlgoSketchHomeModal({
       width: Math.max(1, Number(width) || 1120),
       height: Math.max(1, Number(height) || 620),
       unit,
-      artboards: Math.max(1, Math.min(8, Math.round(artboards || 1))),
+      artboards: resolvedBoards,
+      boardLayout,
       seamAllowanceMm: Math.max(
         0,
         Math.min(50, Math.round(seamAllowanceMm || 12))
@@ -204,16 +279,16 @@ export default function AlgoSketchHomeModal({
       role="dialog"
       aria-modal="true"
       aria-label="AlgoSketch Start & New Document Workspace"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3 backdrop-blur-xs"
     >
       <div
-        className={`flex max-h-[88vh] w-full max-w-4xl overflow-hidden rounded-xl border shadow-2xl ${shellBg}`}
+        className={`flex max-h-[92vh] w-full max-w-4xl overflow-hidden rounded-xl border shadow-2xl ${shellBg}`}
       >
         <div
-          className={`flex w-52 shrink-0 flex-col justify-between border-r p-4 ${sideBg}`}
+          className={`flex w-48 shrink-0 flex-col justify-between border-r p-3 ${sideBg}`}
         >
-          <div className="space-y-2">
-            <div className="mb-4">
+          <div className="space-y-1.5">
+            <div className="mb-3">
               <p className="font-mono text-[10px] uppercase tracking-wider opacity-70">
                 Algowear Studio
               </p>
@@ -223,15 +298,15 @@ export default function AlgoSketchHomeModal({
             <button
               type="button"
               onClick={() => onSwitchMode("NEW_DOC")}
-              className={`w-full rounded-lg px-3 py-2 text-left text-xs font-semibold transition ${primaryBtn}`}
+              className={`w-full rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold transition ${primaryBtn}`}
             >
-              + New File (Ctrl+N)
+              + New File (Alt+N)
             </button>
 
             <button
               type="button"
               onClick={() => onSwitchMode("HOME")}
-              className={`w-full rounded-lg border px-3 py-1.5 text-left text-xs font-medium transition ${
+              className={`w-full rounded-lg border px-2.5 py-1.5 text-left text-xs font-medium transition ${
                 mode === "HOME" ? activeCardBg : cardBg
               }`}
             >
@@ -241,7 +316,7 @@ export default function AlgoSketchHomeModal({
             <button
               type="button"
               onClick={() => onSwitchMode("NEW_DOC")}
-              className={`w-full rounded-lg border px-3 py-1.5 text-left text-xs font-medium transition ${
+              className={`w-full rounded-lg border px-2.5 py-1.5 text-left text-xs font-medium transition ${
                 mode === "NEW_DOC" ? activeCardBg : cardBg
               }`}
             >
@@ -252,21 +327,21 @@ export default function AlgoSketchHomeModal({
           <button
             type="button"
             onClick={onClose}
-            className={`w-full rounded-lg border px-3 py-1.5 text-xs font-medium ${cardBg}`}
+            className={`w-full rounded-lg border px-2.5 py-1.5 text-xs font-medium ${cardBg}`}
           >
             Back to Canvas
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-6">
+        <div className="flex-1 overflow-y-auto p-4">
           {mode === "HOME" ? (
-            <div className="space-y-6">
+            <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-base font-bold">
+                  <h3 className="text-sm font-bold">
                     Welcome to AlgoSketch Studio
                   </h3>
-                  <p className="text-xs opacity-75">
+                  <p className="text-[11px] opacity-75">
                     Start from an apparel flat preset or reopen a recent style
                     from F:\AlgowearStudio\exports.
                   </p>
@@ -281,10 +356,10 @@ export default function AlgoSketchHomeModal({
               </div>
 
               <div>
-                <h4 className="mb-2.5 text-xs font-semibold uppercase tracking-wide opacity-75">
+                <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-wide opacity-75">
                   Start a New File
                 </h4>
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {ALGOSKETCH_DOC_PRESETS.map((preset) => (
                     <button
                       key={preset.id}
@@ -293,15 +368,15 @@ export default function AlgoSketchHomeModal({
                         selectPreset(preset);
                         onSwitchMode("NEW_DOC");
                       }}
-                      className={`rounded-lg border p-3 text-left transition ${cardBg}`}
+                      className={`rounded-lg border p-2.5 text-left transition ${cardBg}`}
                     >
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-bold">{preset.title}</span>
-                        <span className="rounded bg-black/15 px-1.5 py-0.5 font-mono text-[10px]">
+                        <span className="shrink-0 rounded bg-black/15 px-1.5 py-0.5 font-mono text-[10px]">
                           {preset.width}x{preset.height} {preset.unit}
                         </span>
                       </div>
-                      <p className="mt-1 text-[11px] opacity-75">
+                      <p className="mt-0.5 text-[11px] opacity-75">
                         {preset.subtitle}
                       </p>
                     </button>
@@ -310,14 +385,14 @@ export default function AlgoSketchHomeModal({
               </div>
 
               <div>
-                <h4 className="mb-2.5 text-xs font-semibold uppercase tracking-wide opacity-75">
-                  Recent Styles & Local Exports
+                <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-wide opacity-75">
+                  Recent Styles &amp; Local Exports
                 </h4>
-                <div className="space-y-2">
+                <div className="space-y-1.5">
                   {recentStyles.map((item) => (
                     <div
                       key={item.styleCode}
-                      className={`flex items-center justify-between rounded-lg border px-3.5 py-2.5 ${cardBg}`}
+                      className={`flex items-center justify-between rounded-lg border px-3 py-2 ${cardBg}`}
                     >
                       <div>
                         <div className="flex items-center gap-2">
@@ -345,13 +420,13 @@ export default function AlgoSketchHomeModal({
               </div>
             </div>
           ) : (
-            <form onSubmit={handleSubmitNewDoc} className="space-y-5">
+            <form onSubmit={handleSubmitNewDoc} className="space-y-3">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-base font-bold">New Document</h3>
-                  <p className="text-xs opacity-75">
-                    Configure artboard size, measurement units, and seam
-                    allowance before opening the canvas.
+                  <h3 className="text-sm font-bold">New Document</h3>
+                  <p className="text-[11px] opacity-75">
+                    Pick a preset or enter custom dimensions, units, board
+                    layout, and seam allowance.
                   </p>
                 </div>
                 <button
@@ -363,75 +438,79 @@ export default function AlgoSketchHomeModal({
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
                 {ALGOSKETCH_DOC_PRESETS.map((preset) => (
                   <button
                     key={preset.id}
                     type="button"
                     onClick={() => selectPreset(preset)}
-                    className={`rounded-lg border p-2.5 text-left text-xs transition ${
+                    className={`rounded-lg border p-2 text-left text-[11px] transition ${
                       selectedPresetId === preset.id ? activeCardBg : cardBg
                     }`}
                   >
-                    <div className="font-semibold">{preset.title}</div>
-                    <div className="mt-1 font-mono text-[10px] opacity-75">
+                    <div className="line-clamp-1 font-semibold">
+                      {preset.title}
+                    </div>
+                    <div className="mt-0.5 font-mono text-[10px] opacity-75">
                       {preset.width} x {preset.height} {preset.unit}
                     </div>
                   </button>
                 ))}
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <label className="block text-xs">
-                  <span className="mb-1 block font-medium">Document Name</span>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <label className="block text-[11px]">
+                  <span className="mb-0.5 block font-medium">
+                    Document Name
+                  </span>
                   <input
                     type="text"
                     value={docTitle}
                     onChange={(e) => setDocTitle(e.target.value)}
-                    className={`w-full rounded border px-2.5 py-1.5 text-xs ${inputCls}`}
+                    className={`w-full rounded border px-2 py-1 text-xs ${inputCls}`}
                   />
                 </label>
 
-                <label className="block text-xs">
-                  <span className="mb-1 block font-medium">Style Code</span>
+                <label className="block text-[11px]">
+                  <span className="mb-0.5 block font-medium">Style Code</span>
                   <input
                     type="text"
                     value={styleCode}
                     onChange={(e) => setStyleCode(e.target.value)}
-                    className={`w-full rounded border px-2.5 py-1.5 font-mono text-xs ${inputCls}`}
+                    className={`w-full rounded border px-2 py-1 font-mono text-xs ${inputCls}`}
                   />
                 </label>
 
-                <label className="block text-xs">
-                  <span className="mb-1 block font-medium">Width</span>
+                <label className="block text-[11px]">
+                  <span className="mb-0.5 block font-medium">Width</span>
                   <input
                     type="number"
                     step="any"
                     min={1}
                     value={width}
                     onChange={(e) => setWidth(Number(e.target.value))}
-                    className={`w-full rounded border px-2.5 py-1.5 font-mono text-xs ${inputCls}`}
+                    className={`w-full rounded border px-2 py-1 font-mono text-xs ${inputCls}`}
                   />
                 </label>
 
-                <label className="block text-xs">
-                  <span className="mb-1 block font-medium">Height</span>
+                <label className="block text-[11px]">
+                  <span className="mb-0.5 block font-medium">Height</span>
                   <input
                     type="number"
                     step="any"
                     min={1}
                     value={height}
                     onChange={(e) => setHeight(Number(e.target.value))}
-                    className={`w-full rounded border px-2.5 py-1.5 font-mono text-xs ${inputCls}`}
+                    className={`w-full rounded border px-2 py-1 font-mono text-xs ${inputCls}`}
                   />
                 </label>
 
-                <label className="block text-xs">
-                  <span className="mb-1 block font-medium">Units</span>
+                <label className="block text-[11px]">
+                  <span className="mb-0.5 block font-medium">Units</span>
                   <select
                     value={unit}
                     onChange={(e) => setUnit(e.target.value as StudioDocUnit)}
-                    className={`w-full rounded border px-2.5 py-1.5 text-xs ${inputCls}`}
+                    className={`w-full rounded border px-2 py-1 text-xs ${inputCls}`}
                   >
                     <option value="px">Pixels (px)</option>
                     <option value="cm">Centimeters (cm)</option>
@@ -439,45 +518,64 @@ export default function AlgoSketchHomeModal({
                   </select>
                 </label>
 
-                <div className="grid grid-cols-2 gap-2">
-                  <label className="block text-xs">
-                    <span className="mb-1 block font-medium">Artboards</span>
-                    <input
-                      type="number"
-                      min={1}
-                      max={8}
-                      value={artboards}
-                      onChange={(e) => setArtboards(Number(e.target.value))}
-                      className={`w-full rounded border px-2.5 py-1.5 font-mono text-xs ${inputCls}`}
-                    />
-                  </label>
-                  <label className="block text-xs">
-                    <span className="mb-1 block font-medium">Seam (mm)</span>
-                    <input
-                      type="number"
-                      min={0}
-                      max={50}
-                      value={seamAllowanceMm}
-                      onChange={(e) =>
-                        setSeamAllowanceMm(Number(e.target.value))
-                      }
-                      className={`w-full rounded border px-2.5 py-1.5 font-mono text-xs ${inputCls}`}
-                    />
-                  </label>
-                </div>
+                <label className="block text-[11px]">
+                  <span className="mb-0.5 block font-medium">Board Layout</span>
+                  <select
+                    value={boardLayout}
+                    onChange={(e) =>
+                      handleBoardLayoutChange(
+                        e.target.value as DocBoardLayoutMode
+                      )
+                    }
+                    className={`w-full rounded border px-2 py-1 text-xs ${inputCls}`}
+                  >
+                    <option value="FRONT_BACK_PAIR">
+                      Front + Back Pair (2 Boards)
+                    </option>
+                    <option value="SINGLE">Single Board (1 Board)</option>
+                    <option value="MULTI_BOARD">Custom Multi-Board</option>
+                  </select>
+                </label>
+
+                <label className="block text-[11px]">
+                  <span className="mb-0.5 block font-medium">Artboards</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={8}
+                    value={artboards}
+                    disabled={boardLayout !== "MULTI_BOARD"}
+                    onChange={(e) => setArtboards(Number(e.target.value))}
+                    className={`w-full rounded border px-2 py-1 font-mono text-xs disabled:opacity-60 ${inputCls}`}
+                  />
+                </label>
+
+                <label className="block text-[11px]">
+                  <span className="mb-0.5 block font-medium">Seam (mm)</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={50}
+                    value={seamAllowanceMm}
+                    onChange={(e) =>
+                      setSeamAllowanceMm(Number(e.target.value))
+                    }
+                    className={`w-full rounded border px-2 py-1 font-mono text-xs ${inputCls}`}
+                  />
+                </label>
               </div>
 
-              <div className="flex items-center justify-end gap-2 border-t border-slate-500/20 pt-4">
+              <div className="flex items-center justify-end gap-2 border-t border-slate-500/20 pt-2.5">
                 <button
                   type="button"
                   onClick={onClose}
-                  className={`rounded-lg border px-4 py-1.5 text-xs font-medium ${cardBg}`}
+                  className={`rounded-lg border px-3.5 py-1 text-xs font-medium ${cardBg}`}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className={`rounded-lg px-4 py-1.5 text-xs font-semibold ${primaryBtn}`}
+                  className={`rounded-lg px-3.5 py-1 text-xs font-semibold ${primaryBtn}`}
                 >
                   Create Document
                 </button>

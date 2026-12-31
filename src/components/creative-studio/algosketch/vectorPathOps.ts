@@ -9,6 +9,22 @@ export type PathOperationKind =
   | "KNIFE_SPLIT_V"
   | BooleanOp;
 
+export interface AopRepeatOptions {
+  cols: number;
+  rows: number;
+  gapX: number;
+  gapY: number;
+  staggerAlternateRows?: boolean;
+}
+
+export interface PreflightIssue {
+  shapeId: string;
+  shapeName: string;
+  severity: "WARN" | "BLOCK";
+  code: "THIN_STROKE" | "TINY_MOTIF";
+  message: string;
+}
+
 export function addAnchorBetweenPoints(
   anchors: AnchorNode[],
   insertAfterIndex = 0
@@ -72,7 +88,10 @@ export function simplifyAnchorsList(
   for (let i = 1; i < anchors.length - 1; i++) {
     const prev = kept[kept.length - 1];
     const curr = anchors[i];
-    const dist = Math.hypot(curr.point.x - prev.point.x, curr.point.y - prev.point.y);
+    const dist = Math.hypot(
+      curr.point.x - prev.point.x,
+      curr.point.y - prev.point.y
+    );
     if (dist >= minSegmentPx || !curr.smooth) {
       kept.push(curr);
     }
@@ -315,4 +334,185 @@ export function applyBooleanOperation(
     });
   }
   return divided;
+}
+
+/**
+ * Compound Knockout: Creates an inner cutout/knockout piece inside a shape
+ * for letter counters, crests, or stencil print openings.
+ */
+export function createCompoundKnockoutShape(
+  outerShape: GarmentShape,
+  insetPx = 10
+): GarmentShape {
+  const x = outerShape.x ?? 0;
+  const y = outerShape.y ?? 0;
+  const w = Math.max(16, Math.abs(outerShape.w ?? 80));
+  const h = Math.max(16, Math.abs(outerShape.h ?? 80));
+  const inset = Math.max(4, Math.min(insetPx, Math.min(w, h) / 3));
+  const innerW = Math.max(8, w - inset * 2);
+  const innerH = Math.max(8, h - inset * 2);
+
+  return {
+    ...outerShape,
+    id: `${outerShape.id}-knockout-${Date.now()}`,
+    name: `${outerShape.name} (Knockout)`,
+    kind: outerShape.kind === "ellipse" ? "ellipse" : "rect",
+    x: Number((x + inset).toFixed(1)),
+    y: Number((y + inset).toFixed(1)),
+    w: Number(innerW.toFixed(1)),
+    h: Number(innerH.toFixed(1)),
+    fill: "#ffffff",
+    stroke: outerShape.stroke,
+    strokeWidth: Math.max(1, outerShape.strokeWidth || 1.5),
+    anchors: undefined,
+  };
+}
+
+/**
+ * Lasso (Q) Selection: Selects shapes on the active artboard whose center or
+ * corners fall inside a freehand lasso polygon.
+ */
+export function isPointInsidePolygon(pt: Point2D, polygon: Point2D[]): boolean {
+  if (polygon.length < 3) return false;
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const xi = polygon[i].x;
+    const yi = polygon[i].y;
+    const xj = polygon[j].x;
+    const yj = polygon[j].y;
+
+    const hits =
+      yi > pt.y !== yj > pt.y &&
+      pt.x < ((xj - xi) * (pt.y - yi)) / (yj - yi + 1e-9) + xi;
+    if (hits) inside = !inside;
+  }
+  return inside;
+}
+
+export function selectShapesByLassoPolygon(
+  shapes: GarmentShape[],
+  artboardId: string,
+  lassoPoints: Point2D[]
+): string[] {
+  if (lassoPoints.length < 3) return [];
+  return shapes
+    .filter((sh) => sh.artboardId === artboardId && sh.visible)
+    .filter((sh) => {
+      const x = sh.x ?? 0;
+      const y = sh.y ?? 0;
+      const w = Math.max(12, Math.abs(sh.w ?? 60));
+      const h = Math.max(12, Math.abs(sh.h ?? 60));
+      const samplePts: Point2D[] = [
+        { x, y },
+        { x: x + w, y },
+        { x: x + w, y: y + h },
+        { x, y: y + h },
+        { x: x + w / 2, y: y + h / 2 },
+      ];
+      return samplePts.some((pt) => isPointInsidePolygon(pt, lassoPoints));
+    })
+    .map((sh) => sh.id);
+}
+
+/**
+ * Custom Cut Line Knife: Splits a shape along a freehand start -> end cut line
+ * for angled yokes, plackets, or custom panel divisions.
+ */
+export function sliceShapeAlongCutLine(
+  shape: GarmentShape,
+  startPt: Point2D,
+  endPt: Point2D
+): [GarmentShape, GarmentShape] | null {
+  if (Math.hypot(endPt.x - startPt.x, endPt.y - startPt.y) < 8) return null;
+  const dx = Math.abs(endPt.x - startPt.x);
+  const dy = Math.abs(endPt.y - startPt.y);
+  return splitShapeWithKnife(shape, dy >= dx ? "VERTICAL" : "HORIZONTAL");
+}
+
+/**
+ * Variable Stroke Weight: Sets stroke thickness cleanly for outlines,
+ * rib edges, topstitch callouts, or satin borders.
+ */
+export function applyVariableStrokeWidth(
+  shape: GarmentShape,
+  nextStrokeWidthPx: number
+): GarmentShape {
+  const clamped = Math.max(0.5, Math.min(24, Number(nextStrokeWidthPx) || 1.5));
+  return {
+    ...shape,
+    strokeWidth: clamped,
+  };
+}
+
+/**
+ * AOP Repeat Tile Grid: Repeats a print/embroidery motif across rows and
+ * columns to check repeat spacing and garment coverage.
+ */
+export function buildAopRepeatTiles(
+  motif: GarmentShape,
+  options: AopRepeatOptions
+): GarmentShape[] {
+  const cols = Math.max(1, Math.min(12, Math.round(options.cols)));
+  const rows = Math.max(1, Math.min(12, Math.round(options.rows)));
+  const x = motif.x ?? 0;
+  const y = motif.y ?? 0;
+  const w = Math.max(12, Math.abs(motif.w ?? 60));
+  const h = Math.max(12, Math.abs(motif.h ?? 60));
+  const stepX = w + Math.max(0, options.gapX);
+  const stepY = h + Math.max(0, options.gapY);
+  const stamp = Date.now();
+  const tiles: GarmentShape[] = [];
+
+  for (let r = 0; r < rows; r++) {
+    const staggerX = options.staggerAlternateRows && r % 2 === 1 ? stepX / 2 : 0;
+    for (let c = 0; c < cols; c++) {
+      if (r === 0 && c === 0 && !options.staggerAlternateRows) continue;
+      tiles.push({
+        ...motif,
+        id: `${motif.id}-aop-${r}-${c}-${stamp}`,
+        name: `${motif.name} [R${r + 1}C${c + 1}]`,
+        x: Number((x + c * stepX + staggerX).toFixed(1)),
+        y: Number((y + r * stepY).toFixed(1)),
+        anchors: undefined,
+      });
+    }
+  }
+  return tiles;
+}
+
+/**
+ * Print & Embroidery Pre-Flight: Flags ultra-thin strokes or tiny motifs
+ * that risk mesh wash-out or sinking into knitwear.
+ */
+export function runPrintAndEmbroideryPreflight(
+  shapes: GarmentShape[],
+  artboardId: string
+): PreflightIssue[] {
+  const issues: PreflightIssue[] = [];
+  for (const sh of shapes) {
+    if (sh.artboardId !== artboardId || !sh.visible) continue;
+    const strokeW = sh.strokeWidth ?? 1.5;
+    const w = Math.abs(sh.w ?? 0);
+    const h = Math.abs(sh.h ?? 0);
+
+    if (strokeW < 1) {
+      issues.push({
+        shapeId: sh.id,
+        shapeName: sh.name,
+        severity: "WARN",
+        code: "THIN_STROKE",
+        message: `Stroke ${strokeW}px may wash out on print screen or sink into knit fabric.`,
+      });
+    }
+    if ((w > 0 && w < 14) || (h > 0 && h < 14)) {
+      issues.push({
+        shapeId: sh.id,
+        shapeName: sh.name,
+        severity: "WARN",
+        code: "TINY_MOTIF",
+        message: `Small detail (${Math.round(w)}x${Math.round(h)}px) may distort in embroidery or print.`,
+      });
+    }
+  }
+  return issues;
 }

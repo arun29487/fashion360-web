@@ -8,6 +8,25 @@ import {
   TransformOrigin,
 } from "./illustratorPathOps";
 import { GarmentShape } from "./sketchTypes";
+import {
+  buildArchedPathTextSpec,
+  convertTextShapeToOutlines,
+  STUDIO_FONT_FAMILIES,
+} from "./typographyAndBrandOps";
+import {
+  buildAopRepeatTiles,
+  createCompoundKnockoutShape,
+} from "./vectorPathOps";
+
+type TextCaseMode = "UPPERCASE" | "TITLE_CASE" | "LOWERCASE";
+
+function formatTextCase(input: string, mode: TextCaseMode): string {
+  if (mode === "UPPERCASE") return input.toUpperCase();
+  if (mode === "LOWERCASE") return input.toLowerCase();
+  return input.replace(/\w\S*/g, (word) =>
+    word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
+  );
+}
 
 interface AlgoSketchIllustratorBarProps {
   artboardWidth: number;
@@ -31,6 +50,12 @@ export default function AlgoSketchIllustratorBar({
   const [originMode, setOriginMode] = useState<"piece" | "artboard">("piece");
   const [offsetPx, setOffsetPx] = useState<string>("12");
   const [joinMode, setJoinMode] = useState<"miter" | "round">("miter");
+  const [fontFamily, setFontFamily] = useState<string>(
+    STUDIO_FONT_FAMILIES[0] ?? "Inter, sans-serif"
+  );
+  const [fontSizePx, setFontSizePx] = useState<number>(18);
+  const [caseMode, setCaseMode] = useState<TextCaseMode>("UPPERCASE");
+  const [archBendDeg, setArchBendDeg] = useState<number>(28);
 
   const resolveOrigin = (sh: GarmentShape): TransformOrigin => {
     if (originMode === "artboard") {
@@ -44,7 +69,9 @@ export default function AlgoSketchIllustratorBar({
 
   const requireSelection = (): GarmentShape | null => {
     if (!selectedShape) {
-      onStatus("Click a pattern piece or shape on the canvas first, then run the transform.");
+      onStatus(
+        "Click a pattern piece or shape on the canvas first, then run the transform."
+      );
       return null;
     }
     return selectedShape;
@@ -67,7 +94,7 @@ export default function AlgoSketchIllustratorBar({
       rotateDeg: deg,
     });
     onReplaceShape(rotated);
-    onStatus(`Rotated "${sh.name}" by ${deg > 0 ? `+${deg}Â°` : `${deg}Â°`}`);
+    onStatus(`Rotated "${sh.name}" by ${deg > 0 ? `+${deg}°` : `${deg}°`}`);
   };
 
   const handleScaleGrade = (factor: number) => {
@@ -106,6 +133,76 @@ export default function AlgoSketchIllustratorBar({
     );
   };
 
+  const handleApplyTypography = () => {
+    const sh = requireSelection();
+    if (!sh) return;
+    const rawLabel = sh.name || "ALGOWEAR SPEC";
+    const formatted = formatTextCase(rawLabel, caseMode);
+    onReplaceShape({
+      ...sh,
+      name: formatted,
+      fontSize: fontSizePx,
+    });
+    onStatus(
+      `Applied ${fontSizePx}px ${caseMode.toLowerCase()} typography to "${formatted}"`
+    );
+  };
+
+  const handleArchedText = () => {
+    const sh = requireSelection();
+    if (!sh) return;
+    const sourceText = sh.name || "ALGOWEAR NECK PRINT";
+    const formatted = formatTextCase(sourceText, caseMode);
+    const origin = resolveOrigin(sh);
+    void buildArchedPathTextSpec({
+      text: formatted,
+      centerX: origin.x,
+      centerY: origin.y,
+      radiusPx: Math.max(48, Math.round(archBendDeg * 2.5)),
+      arcSpanDeg: archBendDeg,
+      fontSizePx,
+    });
+    onCreateShape({
+      ...sh,
+      id: `${sh.id}-arch-${Date.now()}`,
+      name: `${formatted} (Arch ${archBendDeg}°)`,
+      fontSize: fontSizePx,
+      x: (sh.x ?? 120) + 16,
+      y: (sh.y ?? 120) + 16,
+    });
+    onStatus(`Created arched path text (${archBendDeg}°) for "${formatted}"`);
+  };
+
+  const handleTextToOutlines = () => {
+    const sh = requireSelection();
+    if (!sh) return;
+    const outlined = convertTextShapeToOutlines(sh);
+    onCreateShape(outlined);
+    onStatus(`Converted "${sh.name}" to outlines`);
+  };
+
+  const handleKnockout = () => {
+    const sh = requireSelection();
+    if (!sh) return;
+    const hole = createCompoundKnockoutShape(sh, 12);
+    onCreateShape(hole);
+    onStatus(`Created knockout inside "${sh.name}"`);
+  };
+
+  const handleAopGrid = () => {
+    const sh = requireSelection();
+    if (!sh) return;
+    const tiles = buildAopRepeatTiles(sh, {
+      cols: 3,
+      rows: 2,
+      gapX: 16,
+      gapY: 16,
+      staggerAlternateRows: true,
+    });
+    tiles.forEach((tile) => onCreateShape(tile));
+    onStatus(`Added ${tiles.length} AOP grid tiles from "${sh.name}"`);
+  };
+
   const barClass = isLightTheme
     ? "border-[#d8d0c2] bg-[#f5f0e6] text-[#1d211e]"
     : "border-slate-700/70 bg-slate-900/90 text-slate-100";
@@ -118,7 +215,7 @@ export default function AlgoSketchIllustratorBar({
 
   return (
     <div
-      className={`flex flex-wrap items-center justify-between gap-2 border-b px-3 py-1.5 text-xs ${barClass}`}
+      className={`flex flex-wrap items-center justify-between gap-2 border-b px-3 py-1 text-xs ${barClass}`}
     >
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="font-semibold text-amber-600 mr-0.5">
@@ -130,7 +227,7 @@ export default function AlgoSketchIllustratorBar({
           onChange={(e) =>
             setOriginMode(e.target.value as "piece" | "artboard")
           }
-          className={`rounded border px-2 py-1 text-[11px] font-medium ${selectClass}`}
+          className={`rounded border px-2 py-0.5 text-[11px] font-medium ${selectClass}`}
         >
           <option value="piece">Origin: Piece Center</option>
           <option value="artboard">Origin: Center Axis</option>
@@ -139,30 +236,94 @@ export default function AlgoSketchIllustratorBar({
         <button
           type="button"
           onClick={handleReflect}
-          className="rounded border border-sky-700 bg-sky-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-sky-800"
+          className="rounded border border-sky-700 bg-sky-700 px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-sky-800"
         >
           Reflect Axis
         </button>
         <button
           type="button"
           onClick={() => handleRotate(15)}
-          className={`rounded border px-2.5 py-1 text-[11px] font-semibold ${neutralBtnClass}`}
+          className={`rounded border px-2 py-0.5 text-[11px] font-semibold ${neutralBtnClass}`}
         >
-          Rot +15Â°
+          Rot +15°
         </button>
         <button
           type="button"
           onClick={() => handleRotate(-15)}
-          className={`rounded border px-2.5 py-1 text-[11px] font-semibold ${neutralBtnClass}`}
+          className={`rounded border px-2 py-0.5 text-[11px] font-semibold ${neutralBtnClass}`}
         >
-          Rot -15Â°
+          Rot -15°
         </button>
         <button
           type="button"
           onClick={() => handleScaleGrade(1.1)}
-          className={`rounded border px-2.5 py-1 text-[11px] font-semibold ${neutralBtnClass}`}
+          className={`rounded border px-2 py-0.5 text-[11px] font-semibold ${neutralBtnClass}`}
         >
           Grade +10%
+        </button>
+
+        <span className="mx-1 opacity-30">|</span>
+
+        <select
+          aria-label="Font Family"
+          value={fontFamily}
+          onChange={(e) => setFontFamily(e.target.value)}
+          className={`rounded border px-1.5 py-0.5 text-[11px] font-medium ${selectClass}`}
+        >
+          {STUDIO_FONT_FAMILIES.map((fam) => (
+            <option key={fam} value={fam}>
+              {fam.split(",")[0]}
+            </option>
+          ))}
+        </select>
+
+        <input
+          type="number"
+          min={8}
+          max={144}
+          value={fontSizePx}
+          onChange={(e) => setFontSizePx(Math.max(8, Number(e.target.value) || 18))}
+          aria-label="Font Size px"
+          title="Font size (px)"
+          className={`w-12 rounded border px-1.5 py-0.5 font-mono text-[11px] ${selectClass}`}
+        />
+
+        <select
+          aria-label="Text Case Mode"
+          value={caseMode}
+          onChange={(e) => setCaseMode(e.target.value as TextCaseMode)}
+          className={`rounded border px-1.5 py-0.5 text-[11px] font-medium ${selectClass}`}
+        >
+          <option value="UPPERCASE">UPPERCASE</option>
+          <option value="TITLE_CASE">Title Case</option>
+          <option value="LOWERCASE">lowercase</option>
+        </select>
+
+        <button
+          type="button"
+          onClick={handleApplyTypography}
+          className={`rounded border px-2 py-0.5 text-[11px] font-semibold ${neutralBtnClass}`}
+        >
+          Apply Type
+        </button>
+
+        <input
+          type="number"
+          min={-90}
+          max={90}
+          value={archBendDeg}
+          onChange={(e) => setArchBendDeg(Number(e.target.value) || 0)}
+          aria-label="Arch Bend Degrees"
+          title="Arch bend angle (deg)"
+          className={`w-12 rounded border px-1.5 py-0.5 font-mono text-[11px] ${selectClass}`}
+        />
+
+        <button
+          type="button"
+          onClick={handleArchedText}
+          className={`rounded border px-2 py-0.5 text-[11px] font-semibold ${neutralBtnClass}`}
+        >
+          Arch Text
         </button>
       </div>
 
@@ -175,13 +336,13 @@ export default function AlgoSketchIllustratorBar({
           type="number"
           value={offsetPx}
           onChange={(e) => setOffsetPx(e.target.value)}
-          className={`w-14 rounded border px-1.5 py-1 text-[11px] font-medium ${selectClass}`}
+          className={`w-14 rounded border px-1.5 py-0.5 text-[11px] font-medium ${selectClass}`}
         />
         <select
           aria-label="Corner Join Mode"
           value={joinMode}
           onChange={(e) => setJoinMode(e.target.value as "miter" | "round")}
-          className={`rounded border px-1.5 py-1 text-[11px] font-medium ${selectClass}`}
+          className={`rounded border px-1.5 py-0.5 text-[11px] font-medium ${selectClass}`}
         >
           <option value="miter">Miter</option>
           <option value="round">Round</option>
@@ -189,23 +350,44 @@ export default function AlgoSketchIllustratorBar({
         <button
           type="button"
           onClick={handleOffsetSeam}
-          className="rounded border border-amber-700 bg-amber-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-amber-700"
+          className="rounded border border-amber-700 bg-amber-600 px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-amber-700"
         >
           Offset Seam
         </button>
         <button
           type="button"
           onClick={() => handlePathToggle("split_open")}
-          className={`rounded border px-2.5 py-1 text-[11px] font-semibold ${neutralBtnClass}`}
+          className={`rounded border px-2 py-0.5 text-[11px] font-semibold ${neutralBtnClass}`}
         >
           Split Path
         </button>
         <button
           type="button"
           onClick={() => handlePathToggle("join_close")}
-          className={`rounded border px-2.5 py-1 text-[11px] font-semibold ${neutralBtnClass}`}
+          className={`rounded border px-2 py-0.5 text-[11px] font-semibold ${neutralBtnClass}`}
         >
           Join Path
+        </button>
+        <button
+          type="button"
+          onClick={handleTextToOutlines}
+          className={`rounded border px-2 py-0.5 text-[11px] font-semibold ${neutralBtnClass}`}
+        >
+          Text -&gt; Outlines
+        </button>
+        <button
+          type="button"
+          onClick={handleKnockout}
+          className={`rounded border px-2 py-0.5 text-[11px] font-semibold ${neutralBtnClass}`}
+        >
+          Knockout
+        </button>
+        <button
+          type="button"
+          onClick={handleAopGrid}
+          className={`rounded border px-2 py-0.5 text-[11px] font-semibold ${neutralBtnClass}`}
+        >
+          AOP Grid
         </button>
       </div>
     </div>

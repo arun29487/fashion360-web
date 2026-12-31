@@ -10,7 +10,11 @@ export type GarmentBlockCategory =
   | "LOUNGE_JOGGER"
   | "LOUNGE_SHORTS"
   | "SLEEPWEAR_TOP"
-  | "INNERWEAR_TRUNK";
+  | "INNERWEAR_TRUNK"
+  | "WOVEN_SHIRT_OVERSHIRT"
+  | "DENIM_TROUSER"
+  | "DRESS_SKIRT"
+  | "BLAZER_OUTERWEAR";
 
 export interface SilhouetteCatalogItem {
   id: string;
@@ -139,7 +143,10 @@ const MENS_NAMES: string[] = [
   "Woven Cotton Boxer Shorts",
   "Contrast-Waistband Knit Trunk",
   "Micro-Modal Fit Trunk",
-  "Thermal Base-Layer Top & Bottom Set",
+  "Western Denim Utility Overshirt",
+  "Slim Straight Western Denim Jean",
+  "Relaxed Carpenter Denim Pant",
+  "Structured Twill Chore Jacket",
 ];
 
 const WOMENS_NAMES: string[] = [
@@ -208,8 +215,8 @@ const WOMENS_NAMES: string[] = [
   "Wrap-Style Knit Pullover",
   "Hoodie-Vest / Sleeveless Hoodie",
   "Contrast-Trim Sweatshirt",
-  "Tapered Lounge Jogger",
-  "Cuffed Ankle Lounge Jogger",
+  "Open-Hem Straight Lounge Pant",
+  "Relaxed Drawstring Lounge Pant",
   "Wide-Leg Palazzo Lounge Pant",
   "Straight-Leg Knit Lounge Pant",
   "Flared / Bootcut Knit Pant",
@@ -243,14 +250,15 @@ const WOMENS_NAMES: string[] = [
   "Cheeky Knit Brief",
   "Seamless Knit Lounge Bralette",
   "Racerback Knit Lounge Bra",
+  "Western A-Line Midi Dress",
+  "Pleated Western Mini Skirt",
+  "Relaxed Western Blazer",
+  "High-Rise Western Flare Jean",
 ];
 
 const UNISEX_NAMES: string[] = [
   "Unisex Boxy Oversized Tee",
-  "Unisex Drop-Shoulder Crew Tee",
-  "Unisex Classic Crewneck Tee",
   "Unisex Heavyweight Jersey Tee",
-  "Unisex Cropped Boxy Tee",
   "Unisex Longline Tee",
   "Unisex Curved-Hem Tee",
   "Unisex Split-Hem Tee",
@@ -293,15 +301,12 @@ const UNISEX_NAMES: string[] = [
   "Unisex Pullover Hoodie",
   "Unisex Oversized Hoodie",
   "Unisex Heavyweight Hoodie",
-  "Unisex Zip-Through Hoodie",
   "Unisex Double-Zip Hoodie",
   "Unisex Cropped Boxy Hoodie",
   "Unisex Quarter-Zip Sweatshirt",
   "Unisex Half-Zip Sweatshirt",
-  "Unisex Funnel-Neck Pullover",
   "Unisex Mock-Neck Sweatshirt",
   "Unisex Raglan Sweatshirt",
-  "Unisex Color-Block Hoodie",
   "Unisex Contrast-Stitch Sweatshirt",
   "Unisex Waffle Sweatshirt",
   "Unisex Sleeveless Hoodie Vest",
@@ -311,7 +316,6 @@ const UNISEX_NAMES: string[] = [
   "Unisex Raw-Hem Sweatshirt",
   "Unisex Thermal Pullover",
   "Unisex Garment-Dyed Fleece Hoodie",
-  "Unisex Tapered Lounge Jogger",
   "Unisex Cuffed Lounge Jogger",
   "Unisex Open-Hem Lounge Pant",
   "Unisex Wide-Leg Lounge Pant",
@@ -320,7 +324,6 @@ const UNISEX_NAMES: string[] = [
   "Unisex Cargo Lounge Pant",
   "Unisex Zip-Pocket Lounge Pant",
   "Unisex French Terry Lounge Pant",
-  "Unisex Waffle Knit Lounge Pant",
   "Unisex Fleece Lounge Pant",
   "Unisex Contrast Side-Stripe Pant",
   "Unisex Pintuck Lounge Pant",
@@ -328,12 +331,9 @@ const UNISEX_NAMES: string[] = [
   "Unisex Lounge Shorts (5-Inch)",
   "Unisex Lounge Shorts (7-Inch)",
   "Unisex Lounge Shorts (9-Inch)",
-  "Unisex French Terry Shorts",
-  "Unisex Waffle Knit Shorts",
   "Unisex Cargo Knit Shorts",
-  "Unisex Relaxed Sleep Top",
-  "Unisex Short-Sleeve Sleep Shirt",
-  "Unisex Long-Sleeve Sleep Shirt",
+  "Unisex Short-Sleeve Button-Up Sleep Shirt",
+  "Unisex Long-Sleeve Button-Up Sleep Shirt",
   "Unisex Knit Sleep Pant",
   "Unisex Woven/Knit Sleep Shorts",
   "Unisex Sleep Set Top & Bottom",
@@ -350,18 +350,50 @@ const UNISEX_NAMES: string[] = [
 
 function inferBlockCategory(name: string): GarmentBlockCategory {
   const n = name.toLowerCase();
+
+  if (
+    n.includes("sleep shirt") ||
+    n.includes("sleep top") ||
+    n.includes("sleep tee") ||
+    n.includes("sleep tank") ||
+    n.includes("nightshirt")
+  ) {
+    return "SLEEPWEAR_TOP";
+  }
+
+  if (n.includes("bralette") || n.includes("lounge bra")) {
+    return "TANK_CAMI_BODYSUIT";
+  }
+
   if (
     n.includes("trunk") ||
     n.includes("brief") ||
     n.includes("boyshort") ||
-    n.includes("bralette") ||
-    n.includes("lounge bra")
+    n.includes("boxer")
   ) {
     return "INNERWEAR_TRUNK";
   }
-  if (n.includes("short")) {
+
+  if (n.includes("dress") || n.includes("skirt")) {
+    return "DRESS_SKIRT";
+  }
+
+  if (n.includes("blazer") || n.includes("chore jacket") || n.includes("overshirt")) {
+    return n.includes("overshirt") ? "WOVEN_SHIRT_OVERSHIRT" : "BLAZER_OUTERWEAR";
+  }
+
+  if (n.includes("denim") || n.includes("jean")) {
+    return "DENIM_TROUSER";
+  }
+
+  if (
+    (n.includes("shorts") || /\bshort\b/.test(n)) &&
+    !n.includes("short-sleeve") &&
+    !n.includes("short sleeve")
+  ) {
     return "LOUNGE_SHORTS";
   }
+
   if (
     n.includes("jogger") ||
     n.includes("pant") ||
@@ -371,6 +403,7 @@ function inferBlockCategory(name: string): GarmentBlockCategory {
   ) {
     return "LOUNGE_JOGGER";
   }
+
   if (
     n.includes("tank") ||
     n.includes("cami") ||
@@ -380,14 +413,17 @@ function inferBlockCategory(name: string): GarmentBlockCategory {
   ) {
     return "TANK_CAMI_BODYSUIT";
   }
+
   if (
     n.includes("polo") ||
     n.includes("placket") ||
     n.includes("collar") ||
-    n.includes("henley")
+    n.includes("henley") ||
+    n.includes("camp shirt")
   ) {
     return "PIQUE_POLO";
   }
+
   if (
     n.includes("hoodie") ||
     n.includes("sweatshirt") ||
@@ -399,9 +435,7 @@ function inferBlockCategory(name: string): GarmentBlockCategory {
   ) {
     return "HOODIE_SWEATSHIRT";
   }
-  if (n.includes("sleep") || n.includes("nightshirt")) {
-    return "SLEEPWEAR_TOP";
-  }
+
   return "DROP_SHOULDER_TEE";
 }
 
@@ -411,7 +445,9 @@ function inferBodyFit(name: string): BodyFitType {
     n.includes("fitted") ||
     n.includes("slim") ||
     n.includes("baby") ||
-    n.includes("legging")
+    n.includes("legging") ||
+    n.includes("trunk") ||
+    n.includes("brief")
   ) {
     return "FITTED";
   }
@@ -419,7 +455,8 @@ function inferBodyFit(name: string): BodyFitType {
     n.includes("boxy") ||
     n.includes("oversized") ||
     n.includes("drop-shoulder") ||
-    n.includes("boyfriend")
+    n.includes("boyfriend") ||
+    n.includes("crop")
   ) {
     return "BOXY";
   }
@@ -427,7 +464,8 @@ function inferBodyFit(name: string): BodyFitType {
     n.includes("relaxed") ||
     n.includes("wide") ||
     n.includes("sleep") ||
-    n.includes("lounge")
+    n.includes("lounge") ||
+    n.includes("palazzo")
   ) {
     return "RELAXED";
   }
@@ -605,5 +643,77 @@ export const DEFAULT_MEASUREMENT_SHEETS: Record<
     backNeckDropCm: 0,
     backHpsLengthCm: 0,
     backRiseExtraCm: 3.0,
+  },
+  WOVEN_SHIRT_OVERSHIRT: {
+    blockName: "Western Denim Utility Overshirt",
+    gender: "MENS",
+    category: "WOVEN_SHIRT_OVERSHIRT",
+    bodyFit: "CLASSIC",
+    halfChestCm: 57,
+    hpsLengthCm: 74,
+    acrossShoulderCm: 48,
+    sleeveLengthCm: 62,
+    neckWidthCm: 18.5,
+    neckDropCm: 8.0,
+    waistCm: 56,
+    outseamCm: 0,
+    hemOpeningCm: 57,
+    backNeckDropCm: 2.4,
+    backHpsLengthCm: 74,
+    backRiseExtraCm: 0,
+  },
+  DENIM_TROUSER: {
+    blockName: "Slim Straight Western Denim Jean",
+    gender: "MENS",
+    category: "DENIM_TROUSER",
+    bodyFit: "FITTED",
+    halfChestCm: 0,
+    hpsLengthCm: 0,
+    acrossShoulderCm: 0,
+    sleeveLengthCm: 0,
+    neckWidthCm: 0,
+    neckDropCm: 0,
+    waistCm: 41,
+    outseamCm: 104,
+    hemOpeningCm: 19,
+    backNeckDropCm: 0,
+    backHpsLengthCm: 0,
+    backRiseExtraCm: 5.5,
+  },
+  DRESS_SKIRT: {
+    blockName: "Western A-Line Midi Dress",
+    gender: "WOMENS",
+    category: "DRESS_SKIRT",
+    bodyFit: "CLASSIC",
+    halfChestCm: 45,
+    hpsLengthCm: 112,
+    acrossShoulderCm: 38,
+    sleeveLengthCm: 20,
+    neckWidthCm: 18,
+    neckDropCm: 10,
+    waistCm: 36,
+    outseamCm: 0,
+    hemOpeningCm: 72,
+    backNeckDropCm: 3.0,
+    backHpsLengthCm: 112,
+    backRiseExtraCm: 0,
+  },
+  BLAZER_OUTERWEAR: {
+    blockName: "Relaxed Western Blazer",
+    gender: "WOMENS",
+    category: "BLAZER_OUTERWEAR",
+    bodyFit: "RELAXED",
+    halfChestCm: 50,
+    hpsLengthCm: 73,
+    acrossShoulderCm: 41,
+    sleeveLengthCm: 59,
+    neckWidthCm: 18,
+    neckDropCm: 9.5,
+    waistCm: 47,
+    outseamCm: 0,
+    hemOpeningCm: 52,
+    backNeckDropCm: 2.8,
+    backHpsLengthCm: 73,
+    backRiseExtraCm: 0,
   },
 };

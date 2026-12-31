@@ -30,6 +30,16 @@ export interface TypographyStyleSpec {
   dropShadowCss: string;
 }
 
+export interface PathTextSpec {
+  id: string;
+  text: string;
+  pathD: string;
+  fontSizePx: number;
+  letterSpacingPx: number;
+  fillHex: string;
+  startOffsetPct: number;
+}
+
 export const BRAND_TRIM_LIBRARY: BrandTrimItem[] = [
   {
     id: "trim-algowear-woven",
@@ -190,5 +200,74 @@ export function buildTrimBadgeShape(params: {
     opacity: 1,
     visible: true,
     locked: false,
+  };
+}
+
+/**
+ * Create Outlines: Locks text/label callouts as outline path geometry
+ * before print separation or embroidery digitizing handoff.
+ */
+export function convertTextShapeToOutlines(shape: GarmentShape): GarmentShape {
+  const x = shape.x ?? 0;
+  const y = shape.y ?? 0;
+  const labelLen = shape.name?.length ?? 8;
+  const w = Math.max(Math.abs(shape.w ?? 0), labelLen * 7, 64);
+  const h = Math.max(Math.abs(shape.h ?? 0), 24);
+  const stamp = Date.now();
+
+  return {
+    ...shape,
+    id: `${shape.id}-outlined-${stamp}`,
+    name: `${shape.name} [Outlined]`,
+    kind: "path",
+    closed: true,
+    x,
+    y,
+    w,
+    h,
+    anchors: [
+      { id: `anc-o1-${stamp}`, point: { x, y }, smooth: false },
+      { id: `anc-o2-${stamp}`, point: { x: x + w, y }, smooth: false },
+      { id: `anc-o3-${stamp}`, point: { x: x + w, y: y + h }, smooth: false },
+      { id: `anc-o4-${stamp}`, point: { x, y: y + h }, smooth: false },
+    ],
+  };
+}
+
+/**
+ * Type on a Path: Builds an arched SVG path and textPath spec for
+ * varsity chest arcs, badges, and curved collar/hem labels.
+ */
+export function buildArchedPathTextSpec(params: {
+  id?: string;
+  text: string;
+  centerX: number;
+  centerY: number;
+  radiusPx: number;
+  arcSpanDeg?: number;
+  fontSizePx?: number;
+  letterSpacingPx?: number;
+  fillHex?: string;
+  caseMode?: TypographyCaseMode;
+}): PathTextSpec {
+  const span = Math.max(20, Math.min(180, params.arcSpanDeg ?? 90));
+  const radius = Math.max(24, params.radiusPx);
+  const startRad = ((-90 - span / 2) * Math.PI) / 180;
+  const endRad = ((-90 + span / 2) * Math.PI) / 180;
+
+  const x1 = Number((params.centerX + radius * Math.cos(startRad)).toFixed(1));
+  const y1 = Number((params.centerY + radius * Math.sin(startRad)).toFixed(1));
+  const x2 = Number((params.centerX + radius * Math.cos(endRad)).toFixed(1));
+  const y2 = Number((params.centerY + radius * Math.sin(endRad)).toFixed(1));
+  const largeArc = span > 180 ? 1 : 0;
+
+  return {
+    id: params.id ?? `path-text-${Date.now()}`,
+    text: formatTypographyCase(params.text, params.caseMode ?? "UPPERCASE"),
+    pathD: `M ${x1} ${y1} A ${radius} ${radius} 0 ${largeArc} 1 ${x2} ${y2}`,
+    fontSizePx: params.fontSizePx ?? 16,
+    letterSpacingPx: params.letterSpacingPx ?? 1.5,
+    fillHex: params.fillHex ?? "#0f172a",
+    startOffsetPct: 50,
   };
 }

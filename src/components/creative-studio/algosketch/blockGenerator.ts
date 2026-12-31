@@ -55,6 +55,7 @@ export function buildPresetSheetForCatalogItem(
   item: SilhouetteCatalogItem
 ): UserMeasurementSheet {
   const base = { ...DEFAULT_MEASUREMENT_SHEETS[item.category] };
+  const nameLower = item.name.toLowerCase();
   const genderScale =
     item.gender === "WOMENS" ? 0.88 : item.gender === "UNISEX" ? 1.03 : 1.0;
   const fitScale =
@@ -65,6 +66,11 @@ export function buildPresetSheetForCatalogItem(
       : item.bodyFit === "RELAXED"
       ? 1.04
       : 1.0;
+  const lengthMult = nameLower.includes("crop")
+    ? 0.82
+    : nameLower.includes("longline")
+    ? 1.12
+    : 1.0;
   const mult = +(genderScale * fitScale).toFixed(3);
 
   const scaled: UserMeasurementSheet = {
@@ -75,7 +81,7 @@ export function buildPresetSheetForCatalogItem(
     bodyFit: item.bodyFit,
     halfChestCm: base.halfChestCm ? +(base.halfChestCm * mult).toFixed(1) : 0,
     hpsLengthCm: base.hpsLengthCm
-      ? +(base.hpsLengthCm * genderScale).toFixed(1)
+      ? +(base.hpsLengthCm * genderScale * lengthMult).toFixed(1)
       : 0,
     acrossShoulderCm: base.acrossShoulderCm
       ? +(base.acrossShoulderCm * mult).toFixed(1)
@@ -112,7 +118,8 @@ export function isBottomCategory(cat: GarmentBlockCategory): boolean {
   return (
     cat === "LOUNGE_JOGGER" ||
     cat === "LOUNGE_SHORTS" ||
-    cat === "INNERWEAR_TRUNK"
+    cat === "INNERWEAR_TRUNK" ||
+    cat === "DENIM_TROUSER"
   );
 }
 
@@ -151,6 +158,7 @@ export function generateBlockFromMeasurements(
     Math.random() * 90 + 10
   )}`;
   const sideLabel = side === "BACK" ? "Back" : "Front";
+  const nameLower = sheet.blockName.toLowerCase();
 
   if (isBottomCategory(sheet.category)) {
     const isTrunk = sheet.category === "INNERWEAR_TRUNK";
@@ -171,7 +179,8 @@ export function generateBlockFromMeasurements(
         ? legOutseamPx * 0.54
         : legOutseamPx * 0.28) +
       (side === "BACK" ? sheet.backRiseExtraCm * 2.5 : 0);
-    const wbHeight = isTrunk ? 26 : 30;
+    const isFoldover = nameLower.includes("foldover");
+    const wbHeight = isFoldover ? 44 : isTrunk ? 26 : 30;
 
     const topY = TOP_ORIGIN_Y;
     const wbBotY = topY + wbHeight;
@@ -191,7 +200,7 @@ export function generateBlockFromMeasurements(
         pt("wb-3", BOARD_CENTER_X + waistHalfPx, wbBotY),
         pt("wb-4", BOARD_CENTER_X - waistHalfPx, wbBotY),
       ],
-      fill: "rgba(245, 158, 11, 0.12)",
+      fill: "rgba(245, 158, 11, 0.14)",
       stroke: "#d97706",
       strokeWidth: 1.6,
       stitchPreset: "CHAINSTITCH",
@@ -244,6 +253,175 @@ export function generateBlockFromMeasurements(
       visible: true,
     };
 
+    const shapes: GarmentShape[] = [waistband, bodyShape];
+
+    if (
+      side === "FRONT" &&
+      (nameLower.includes("pocket") || nameLower.includes("cargo"))
+    ) {
+      const pktTopY = Math.round(wbBotY + Math.min(48, (hemY - wbBotY) * 0.28));
+      const pktH = 34;
+      const pktW = 24;
+      const leftInnerX = Math.round(BOARD_CENTER_X - hipHalfPx + 8);
+      const rightOuterX = Math.round(BOARD_CENTER_X + hipHalfPx - 8 - pktW);
+      const pktLabel = nameLower.includes("zip")
+        ? "Zip Pocket"
+        : "Side / Cargo Pocket";
+
+      shapes.push(
+        {
+          id: `blk-side-pkt-l-${uid}`,
+          artboardId,
+          layerId: "layer-main",
+          name: `Left ${pktLabel}`,
+          kind: "path",
+          closed: true,
+          anchors: [
+            pt("spl-1", leftInnerX, pktTopY),
+            pt("spl-2", leftInnerX + pktW, pktTopY),
+            pt("spl-3", leftInnerX + pktW, pktTopY + pktH),
+            pt("spl-4", leftInnerX, pktTopY + pktH),
+          ],
+          fill: "rgba(16, 185, 129, 0.1)",
+          stroke: "#059669",
+          strokeWidth: 1.25,
+          stitchPreset: "SINGLE_NEEDLE",
+          dashArray: STITCH_DASH_MAP.SINGLE_NEEDLE,
+          opacity: 0.9,
+          locked: false,
+          visible: true,
+        },
+        {
+          id: `blk-side-pkt-r-${uid}`,
+          artboardId,
+          layerId: "layer-main",
+          name: `Right ${pktLabel}`,
+          kind: "path",
+          closed: true,
+          anchors: [
+            pt("spr-1", rightOuterX, pktTopY),
+            pt("spr-2", rightOuterX + pktW, pktTopY),
+            pt("spr-3", rightOuterX + pktW, pktTopY + pktH),
+            pt("spr-4", rightOuterX, pktTopY + pktH),
+          ],
+          fill: "rgba(16, 185, 129, 0.1)",
+          stroke: "#059669",
+          strokeWidth: 1.25,
+          stitchPreset: "SINGLE_NEEDLE",
+          dashArray: STITCH_DASH_MAP.SINGLE_NEEDLE,
+          opacity: 0.9,
+          locked: false,
+          visible: true,
+        }
+      );
+    }
+
+    if (
+      side === "FRONT" &&
+      (nameLower.includes("drawstring") ||
+        sheet.category === "LOUNGE_JOGGER" ||
+        sheet.category === "LOUNGE_SHORTS")
+    ) {
+      shapes.push(
+        {
+          id: `blk-cord-l-${uid}`,
+          artboardId,
+          layerId: "layer-main",
+          name: "Drawstring Cord Left",
+          kind: "line",
+          x: Math.round(BOARD_CENTER_X - 8),
+          y: Math.round(wbBotY),
+          w: -5,
+          h: 38,
+          fill: "none",
+          stroke: "#d97706",
+          strokeWidth: 1.7,
+          opacity: 0.95,
+          locked: false,
+          visible: true,
+        },
+        {
+          id: `blk-cord-r-${uid}`,
+          artboardId,
+          layerId: "layer-main",
+          name: "Drawstring Cord Right",
+          kind: "line",
+          x: Math.round(BOARD_CENTER_X + 8),
+          y: Math.round(wbBotY),
+          w: 5,
+          h: 38,
+          fill: "none",
+          stroke: "#d97706",
+          strokeWidth: 1.7,
+          opacity: 0.95,
+          locked: false,
+          visible: true,
+        }
+      );
+    }
+
+    if (nameLower.includes("stirrup")) {
+      shapes.push(
+        {
+          id: `blk-stirrup-l-${uid}`,
+          artboardId,
+          layerId: "layer-main",
+          name: `${sideLabel} Left Stirrup Strap`,
+          kind: "line",
+          x: Math.round(BOARD_CENTER_X - hemPx - 14),
+          y: Math.round(hemY),
+          w: 0,
+          h: 16,
+          fill: "none",
+          stroke: "#059669",
+          strokeWidth: 2,
+          opacity: 0.95,
+          locked: false,
+          visible: true,
+        },
+        {
+          id: `blk-stirrup-r-${uid}`,
+          artboardId,
+          layerId: "layer-main",
+          name: `${sideLabel} Right Stirrup Strap`,
+          kind: "line",
+          x: Math.round(BOARD_CENTER_X + hemPx + 14),
+          y: Math.round(hemY),
+          w: 0,
+          h: 16,
+          fill: "none",
+          stroke: "#059669",
+          strokeWidth: 2,
+          opacity: 0.95,
+          locked: false,
+          visible: true,
+        }
+      );
+    }
+
+    if (nameLower.includes("7/8") || nameLower.includes("ankle")) {
+      const ankleY = Math.round(hemY - 18);
+      shapes.push({
+        id: `blk-ankle-cuff-${uid}`,
+        artboardId,
+        layerId: "layer-main",
+        name: `${sideLabel} Ankle Cuff Stitch`,
+        kind: "stitch",
+        x: Math.round(BOARD_CENTER_X - hemPx - 12),
+        y: ankleY,
+        w: Math.round((hemPx + 12) * 2),
+        h: 0,
+        fill: "none",
+        stroke: "#059669",
+        strokeWidth: 1.4,
+        stitchPreset: "TWIN_NEEDLE",
+        dashArray: STITCH_DASH_MAP.TWIN_NEEDLE,
+        opacity: 0.9,
+        locked: false,
+        visible: true,
+      });
+    }
+
     const pomRows: PomGradeRow[] = [
       {
         pomCode: "WAIST_RELAXED",
@@ -283,12 +461,32 @@ export function generateBlockFromMeasurements(
       },
     ];
 
-    return { shapes: [waistband, bodyShape], pomRows };
+    return { shapes, pomRows };
   }
 
   const isSleeveless = sheet.category === "TANK_CAMI_BODYSUIT";
   const isLongSleeve =
-    sheet.category === "HOODIE_SWEATSHIRT" || sheet.sleeveLengthCm >= 45;
+    sheet.category === "HOODIE_SWEATSHIRT" ||
+    sheet.category === "WOVEN_SHIRT_OVERSHIRT" ||
+    sheet.category === "BLAZER_OUTERWEAR" ||
+    sheet.sleeveLengthCm >= 45;
+  const isHoodie =
+    nameLower.includes("hood") || nameLower.includes("hoodie");
+  const hasZip = nameLower.includes("zip");
+  const isFullOrHalfLongZip =
+    nameLower.includes("zip-through") ||
+    nameLower.includes("zip through") ||
+    nameLower.includes("zip-up") ||
+    nameLower.includes("full-zip") ||
+    nameLower.includes("double-zip");
+  const hasChestPocket =
+    (nameLower.includes("pocket") ||
+      sheet.category === "WOVEN_SHIRT_OVERSHIRT" ||
+      sheet.category === "BLAZER_OUTERWEAR") &&
+    !isHoodie;
+  const isDoublePocket =
+    nameLower.includes("double-layer") || nameLower.includes("double-pocket");
+  const isDressOrSkirt = sheet.category === "DRESS_SKIRT";
 
   const activeLengthCm =
     side === "BACK" ? sheet.backHpsLengthCm : sheet.hpsLengthCm;
@@ -297,7 +495,10 @@ export function generateBlockFromMeasurements(
 
   const halfChestPx = Math.max(85, (sheet.halfChestCm * PX_PER_CM) / 2);
   const halfShoulderPx = Math.max(60, (sheet.acrossShoulderCm * PX_PER_CM) / 2);
-  const halfHemPx = Math.max(82, (sheet.hemOpeningCm * PX_PER_CM) / 2);
+  const halfHemPx = Math.max(
+    isDressOrSkirt ? 115 : 82,
+    (sheet.hemOpeningCm * PX_PER_CM) / 2
+  );
   const lengthPx = Math.max(200, activeLengthCm * PX_PER_CM);
   const halfNeckPx = Math.max(28, (sheet.neckWidthCm * PX_PER_CM) / 2);
   const neckDropPx = Math.max(10, activeNeckDropCm * PX_PER_CM);
@@ -360,6 +561,220 @@ export function generateBlockFromMeasurements(
   };
 
   const shapes: GarmentShape[] = [torsoShape];
+
+  if (side === "FRONT" && hasChestPocket) {
+    const pktX = Math.round(BOARD_CENTER_X + Math.min(28, halfChestPx * 0.25));
+    const pktY = Math.round(armholeDepthY + 14);
+    const pktW = 28;
+    const pktH = 30;
+    shapes.push({
+      id: `blk-chest-pkt-${uid}`,
+      artboardId,
+      layerId: "layer-main",
+      name: "Left Chest Pocket",
+      kind: "path",
+      closed: true,
+      anchors: [
+        pt("cp-1", pktX, pktY),
+        pt("cp-2", pktX + pktW, pktY),
+        pt("cp-3", pktX + pktW, pktY + pktH),
+        pt("cp-4", pktX, pktY + pktH),
+      ],
+      fill: "rgba(16, 185, 129, 0.1)",
+      stroke: "#059669",
+      strokeWidth: 1.25,
+      stitchPreset: "SINGLE_NEEDLE",
+      dashArray: STITCH_DASH_MAP.SINGLE_NEEDLE,
+      opacity: 0.9,
+      locked: false,
+      visible: true,
+    });
+
+    if (isDoublePocket) {
+      shapes.push({
+        id: `blk-chest-pkt-2-${uid}`,
+        artboardId,
+        layerId: "layer-main",
+        name: "Left Chest Pocket — Outer Layer",
+        kind: "path",
+        closed: true,
+        anchors: [
+          pt("cp2-1", pktX + 3, pktY + 6),
+          pt("cp2-2", pktX + pktW + 3, pktY + 6),
+          pt("cp2-3", pktX + pktW + 3, pktY + pktH + 4),
+          pt("cp2-4", pktX + 3, pktY + pktH + 4),
+        ],
+        fill: "rgba(16, 185, 129, 0.16)",
+        stroke: "#059669",
+        strokeWidth: 1.25,
+        stitchPreset: "SINGLE_NEEDLE",
+        dashArray: STITCH_DASH_MAP.SINGLE_NEEDLE,
+        opacity: 0.95,
+        locked: false,
+        visible: true,
+      });
+    }
+  }
+
+  if (isHoodie) {
+    const hoodTopY = TOP_ORIGIN_Y - 38;
+    const hoodHalfW = Math.round(halfNeckPx + 14);
+    shapes.push({
+      id: `blk-hood-${uid}`,
+      artboardId,
+      layerId: "layer-main",
+      name: `${sheet.blockName} (${sideLabel}) — Hood`,
+      kind: "path",
+      closed: true,
+      anchors: [
+        pt("hd-1", BOARD_CENTER_X - halfNeckPx, TOP_ORIGIN_Y),
+        pt("hd-2", BOARD_CENTER_X - hoodHalfW, hoodTopY + 8, true),
+        pt("hd-3", BOARD_CENTER_X, hoodTopY - 4, true),
+        pt("hd-4", BOARD_CENTER_X + hoodHalfW, hoodTopY + 8, true),
+        pt("hd-5", BOARD_CENTER_X + halfNeckPx, TOP_ORIGIN_Y),
+      ],
+      fill: "rgba(16, 185, 129, 0.09)",
+      stroke: "#059669",
+      strokeWidth: 1.5,
+      stitchPreset: "SOLID_SEAM",
+      opacity: 0.95,
+      locked: false,
+      visible: true,
+    });
+  }
+
+  if (
+    side === "FRONT" &&
+    (nameLower.includes("waffle") || nameLower.includes("thermal"))
+  ) {
+    const startY = armholeDepthY + 10;
+    const endY = hemY - 20;
+    const stepPx = 18;
+    const innerHalfW = Math.max(36, Math.min(halfChestPx, halfHemPx) - 14);
+    let idx = 0;
+
+    for (let y = startY; y <= endY; y += stepPx) {
+      shapes.push({
+        id: `blk-waffle-h-${uid}-${idx}`,
+        artboardId,
+        layerId: "layer-main",
+        name: `Waffle Knit Row ${idx + 1}`,
+        kind: "line",
+        x: Math.round(BOARD_CENTER_X - innerHalfW),
+        y: Math.round(y),
+        w: Math.round(innerHalfW * 2),
+        h: 0,
+        fill: "none",
+        stroke: "#0ea5e9",
+        strokeWidth: 1.0,
+        dashArray: "4 3",
+        opacity: 0.65,
+        locked: false,
+        visible: true,
+      });
+      idx++;
+    }
+
+    for (
+      let x = BOARD_CENTER_X - innerHalfW;
+      x <= BOARD_CENTER_X + innerHalfW;
+      x += stepPx
+    ) {
+      shapes.push({
+        id: `blk-waffle-v-${uid}-${idx}`,
+        artboardId,
+        layerId: "layer-main",
+        name: `Waffle Knit Col ${idx + 1}`,
+        kind: "line",
+        x: Math.round(x),
+        y: Math.round(startY),
+        w: 0,
+        h: Math.max(10, Math.round(endY - startY)),
+        fill: "none",
+        stroke: "#0ea5e9",
+        strokeWidth: 1.0,
+        dashArray: "4 3",
+        opacity: 0.65,
+        locked: false,
+        visible: true,
+      });
+      idx++;
+    }
+  } else if (
+    side === "FRONT" &&
+    (nameLower.includes("striped") || nameLower.includes("stripe"))
+  ) {
+    const startY = armholeDepthY + 14;
+    const endY = hemY - 22;
+    const stepPx = 22;
+    const innerHalfW = Math.max(36, Math.min(halfChestPx, halfHemPx) - 12);
+    let sIdx = 0;
+    for (let y = startY; y <= endY; y += stepPx) {
+      shapes.push({
+        id: `blk-stripe-${uid}-${sIdx}`,
+        artboardId,
+        layerId: "layer-main",
+        name: `Stripe Band ${sIdx + 1}`,
+        kind: "line",
+        x: Math.round(BOARD_CENTER_X - innerHalfW),
+        y: Math.round(y),
+        w: Math.round(innerHalfW * 2),
+        h: 0,
+        fill: "none",
+        stroke: "#059669",
+        strokeWidth: 1.5,
+        opacity: 0.7,
+        locked: false,
+        visible: true,
+      });
+      sIdx++;
+    }
+  }
+
+  if (nameLower.includes("raglan")) {
+    const ragStartX = halfNeckPx + 6;
+    const ragStartY = TOP_ORIGIN_Y + 4;
+    const ragEndX = halfChestPx - 4;
+    const ragEndY = armholeDepthY - 4;
+    shapes.push(
+      {
+        id: `blk-raglan-l-${uid}`,
+        artboardId,
+        layerId: "layer-main",
+        name: `${sideLabel} Left Raglan Seam`,
+        kind: "line",
+        x: Math.round(BOARD_CENTER_X - ragStartX),
+        y: Math.round(ragStartY),
+        w: -Math.max(12, Math.round(ragEndX - ragStartX)),
+        h: Math.max(20, Math.round(ragEndY - ragStartY)),
+        fill: "none",
+        stroke: "#059669",
+        strokeWidth: 1.5,
+        dashArray: "5 3",
+        opacity: 0.9,
+        locked: false,
+        visible: true,
+      },
+      {
+        id: `blk-raglan-r-${uid}`,
+        artboardId,
+        layerId: "layer-main",
+        name: `${sideLabel} Right Raglan Seam`,
+        kind: "line",
+        x: Math.round(BOARD_CENTER_X + ragStartX),
+        y: Math.round(ragStartY),
+        w: Math.max(12, Math.round(ragEndX - ragStartX)),
+        h: Math.max(20, Math.round(ragEndY - ragStartY)),
+        fill: "none",
+        stroke: "#059669",
+        strokeWidth: 1.5,
+        dashArray: "5 3",
+        opacity: 0.9,
+        locked: false,
+        visible: true,
+      }
+    );
+  }
 
   if (!isSleeveless) {
     const sleeveDropX = isLongSleeve ? sleeveLenPx * 0.64 : sleeveLenPx * 0.86;
@@ -432,6 +847,34 @@ export function generateBlockFromMeasurements(
     shapes.push(leftSleeve, rightSleeve);
   }
 
+  if (side === "FRONT" && isHoodie && !isFullOrHalfLongZip) {
+    const pktHalfW = Math.round(Math.min(halfChestPx, halfHemPx) * 0.56);
+    const pktTopY = Math.round(hemY - 78);
+    const pktH = 54;
+    shapes.push({
+      id: `blk-pocket-${uid}`,
+      artboardId,
+      layerId: "layer-main",
+      name: "Front Kangaroo Pocket",
+      kind: "path",
+      closed: true,
+      anchors: [
+        pt("pk-1", BOARD_CENTER_X - pktHalfW, pktTopY),
+        pt("pk-2", BOARD_CENTER_X + pktHalfW, pktTopY),
+        pt("pk-3", BOARD_CENTER_X + pktHalfW + 6, pktTopY + pktH),
+        pt("pk-4", BOARD_CENTER_X - pktHalfW - 6, pktTopY + pktH),
+      ],
+      fill: "rgba(16, 185, 129, 0.08)",
+      stroke: "#059669",
+      strokeWidth: 1.35,
+      stitchPreset: "SINGLE_NEEDLE",
+      dashArray: STITCH_DASH_MAP.SINGLE_NEEDLE,
+      opacity: 0.9,
+      locked: false,
+      visible: true,
+    });
+  }
+
   shapes.push({
     id: `blk-hemstitch-${uid}`,
     artboardId,
@@ -452,7 +895,7 @@ export function generateBlockFromMeasurements(
     visible: true,
   });
 
-  if (side === "FRONT" && sheet.category === "PIQUE_POLO") {
+  if (side === "FRONT" && sheet.category === "PIQUE_POLO" && !hasZip) {
     shapes.push({
       id: `blk-placket-${uid}`,
       artboardId,
@@ -472,6 +915,31 @@ export function generateBlockFromMeasurements(
       stitchPreset: "SINGLE_NEEDLE",
       dashArray: STITCH_DASH_MAP.SINGLE_NEEDLE,
       opacity: 1,
+      locked: false,
+      visible: true,
+    });
+  }
+
+  if (side === "FRONT" && hasZip) {
+    const zipStartY = Math.round(TOP_ORIGIN_Y + neckDropPx + 2);
+    const zipLen = isFullOrHalfLongZip
+      ? Math.max(40, Math.round(hemY - zipStartY - 6))
+      : 72;
+    shapes.push({
+      id: `blk-zip-${uid}`,
+      artboardId,
+      layerId: "layer-main",
+      name: isFullOrHalfLongZip ? "Front Zipper Line" : "Quarter/Half-Zip Line",
+      kind: "line",
+      x: BOARD_CENTER_X,
+      y: zipStartY,
+      w: 0,
+      h: zipLen,
+      fill: "none",
+      stroke: "#059669",
+      strokeWidth: 1.6,
+      dashArray: isFullOrHalfLongZip ? "6 3" : undefined,
+      opacity: 0.95,
       locked: false,
       visible: true,
     });

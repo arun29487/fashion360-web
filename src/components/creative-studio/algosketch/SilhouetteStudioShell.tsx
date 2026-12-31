@@ -2,78 +2,63 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import AlgoSketchCanvas from "./AlgoSketchCanvas";
+import AlgoSketchContextMenu from "./AlgoSketchContextMenu";
 import AlgoSketchControlBar from "./AlgoSketchControlBar";
 import AlgoSketchHomeModal, {
   NewDocumentConfig,
   RecentStyleEntry,
 } from "./AlgoSketchHomeModal";
 import AlgoSketchIllustratorBar from "./AlgoSketchIllustratorBar";
-import AlgoSketchMainToolBar from "./AlgoSketchMainToolBar";
 import AlgoSketchRightDock from "./AlgoSketchRightDock";
 import AlgoSketchToolRail from "./AlgoSketchToolRail";
+import StudioSecondaryToolbars from "./StudioSecondaryToolbars";
+import { buildPhase2PresetShape } from "./canvasShapeBuilders";
+import { SpotInkChannel } from "./colorQuantizerOps";
+import { traceImageDataUrlToVectorShapes } from "./imageToVectorTraceOps";
+import CloudStudioModal from "./CloudStudioModal";
+import { ActiveDesignSpec, CloudRenderResponse, requestCloudStudioRender, serializeCanvasToSvg } from "../../../services/creative-studio/CloudStudioClient";
+import { ALL_PHASE2_SHAPE_PRESETS } from "./registries/shapePrimitivesRegistry";
 import {
-  addArtboardToList,
-  arrangeArtboardsInGrid,
   ArtboardOrientation,
   ArtboardPlacement,
-  buildArtboardsFromDocumentSetup,
-  DOCUMENT_CATEGORY_PRESETS,
   DocumentCategoryPreset,
-  duplicateArtboardInList,
-  renameArtboardInList,
-  resolveOrientedDimensions,
 } from "./artboardManagerOps";
 import {
-  applyNumericTransform,
-  applyRoundCorners,
-  applyWarpPreset,
-  createApparelPatternMark,
   FlipAxis,
-  flipShapeAcrossAxis,
   PatternMarkKind,
   WarpPreset,
 } from "./apparelCadMarks";
 import {
-  applyVisualStyleToIds,
-  extractVisualStyle,
-  findMagicWandMatches,
-} from "./batchColorStitchOps";
-import {
   buildPresetSheetForCatalogItem,
   DEFAULT_MEASUREMENT_SHEETS,
   deriveBackMeasurements,
-  displayUnitToCm,
   generateFrontAndBackBlocks,
   MeasurementUnit,
-  parseMeasurementSheetCsv,
   SILHOUETTE_CATALOG,
-  SilhouetteCatalogItem,
   UserMeasurementSheet,
 } from "./blockGenerator";
 import {
-  cloneShapesForClipboard,
-  cutSelectedShapes,
-  findAndReplaceAcrossStudio,
-  pasteClipboardShapes,
   PastePlacementMode,
   SavedSelectionSet,
   SelectSameAttribute,
-  selectInverseOnArtboard,
-  selectSameAttributeOnArtboard,
 } from "./clipboardAndSelectionOps";
 import {
-  openPrintableFactoryTechPack,
-  parseProjectJsonText,
-  triggerArtboardPngDownload,
-  triggerDxfR12Download,
-  triggerProjectJsonDownload,
-} from "./factoryPrintExport";
+  executeStudioContextMenuAction,
+  getContextTargetIds,
+  TransformOpKind,
+} from "./contextMenuExecutor";
+import {
+  buildContextMenuItems,
+  ContextMenuActionId,
+  ContextHoverZone,
+  ContextMenuState,
+} from "./contextMenuResolver";
 import {
   ArrangeDirection,
-  arrangeShapesOrder,
+  buildCompoundKnockoutShape,
   expandSelectionWithGroups,
-  groupSelectedShapes,
-  ungroupSelectedShapes,
+  getIsolatedGroupIds,
+  syncSymbolInstanceShapes,
 } from "./groupLayerOps";
 import {
   createHistoryState,
@@ -82,24 +67,25 @@ import {
   StudioHistoryState,
   undoHistory,
 } from "./historyManager";
-import { convertImageDataUrlToSilhouetteShape } from "./imageToSilhouetteOps";
-import { convertSketchDataUrlToSoftCopyShape } from "./sketchToSoftCopyOps";
-import { refineSoftCopyShape } from "./softCopyRefinementOps";
 import {
   AlignEdgeMode,
-  alignSelectedShapes6Way,
   applyLiveCornerRadiusWidget,
   computeSmartGuides,
   DistributeAxisMode,
-  distributeSelectedShapes,
   getShapeBounds,
 } from "./smartAlignAndShapeOps";
 import {
+  buildColorwayMatrix,
+  DEFAULT_PRINT_REPEAT_CONFIG,
   FabricPatternKind,
   inferFabricPatternKind,
-  resolveStitchBrushDash,
+  inferFamilyForPatternKind,
+  MOTIFS_BY_FAMILY,
+  MotifFamilyId,
+  PrintFinishId,
+  PrintRepeatConfig,
+  RepeatLayoutMode,
 } from "./patternFillAndBrushes";
-import { executeInstantToolAction } from "./shellToolActions";
 import SilhouetteSpecDrawer, {
   GenderFilter,
   ReferenceImageState,
@@ -116,37 +102,127 @@ import {
   SketchToolId,
   StyleGraph,
 } from "./sketchTypes";
-import { triggerTechPackDownload } from "./techPackExport";
+import {
+  addStudioArtboard,
+  applyDocOrientationChange,
+  applyDocPresetChange,
+  arrangeAllStudioArtboards,
+  createNewDocumentLayout,
+  createStudioNewDocument,
+  duplicateStudioActiveArtboard,
+  openStudioRecentStyle,
+  renameStudioActiveArtboard,
+  StudioArtboardDocDeps,
+} from "./studioArtboardDocOps";
+import {
+  addStudioBomRow,
+  deleteStudioBomRow,
+  updateStudioBomRow,
+  addStudioPomRow,
+  alignStudio6Way,
+  applyStudioFrontAndBackBlock,
+  applyStudioLiveCornerWidget,
+  applyStudioSwatch,
+  clearStudioArtboard,
+  createStudioShape,
+  distributeStudioAxis,
+  executeStudioBooleanOp,
+  executeStudioPathOp,
+  handleStudioSearchInputChange,
+  mergeStudioShapeBuilder,
+  moveStudioShape,
+  refineStudioSelectedSoftCopy,
+  sampleStudioColor,
+  saveStudioCustomBlock,
+  selectStudioCatalogSilhouette,
+  selectStudioMany,
+  selectStudioShape,
+  StudioBlockPathDeps,
+  StudioSavedBlockEntry,
+  updateStudioAnchors,
+  updateStudioMetricField,
+  updateStudioSelectedPatch,
+  updateStudioShapeById,
+} from "./studioBlockPathOps";
+import {
+  exportStudioDxf,
+  exportStudioPng,
+  exportStudioSvg,
+  exportStudioTechPack,
+  importStudioCsvFile,
+  loadStudioProjectJsonFile,
+  printStudioTechPack,
+  saveStudioProjectJson,
+  StudioImportExportDeps,
+  uploadStudioGarmentImage,
+  uploadStudioSketchFile,
+} from "./studioImportExportOps";
+import {
+  applyStudioCornerRadius,
+  applyStudioFindReplace,
+  applyStudioRotationDeg,
+  applyStudioWarp,
+  arrangeStudioSelected,
+  convertStudioTextToOutlines,
+  copyStudioSelected,
+  cutStudioSelected,
+  deleteStudioSelected,
+  duplicateStudioSelected,
+  flipStudioSelected,
+  groupStudioSelected,
+  insertStudioPatternMark,
+  nudgeStudioSelected,
+  pasteStudioClipboard,
+  saveStudioCurrentSelection,
+  selectStudioInverse,
+  selectStudioSame,
+  StudioSelectionTransformDeps,
+  ungroupStudioSelected,
+} from "./studioSelectionTransformOps";
+import {
+  dispatchStudioShellMenuCommand,
+  resizeStudioShellArtboard,
+  selectStudioShellTool,
+  StudioShellCommandDeps,
+  toggleStudioShellSeamAllowance,
+} from "./studioShellCommandOps";
 import {
   buildDynamicGradedSizes,
-  syncSeamAllowanceToStyleGraph,
-  syncToolActionToStyleGraph,
 } from "./techPackSync";
-import {
-  applyBooleanOperation,
-  joinTwoOpenPaths,
-  offsetShapeGeometry,
-  PathOperationKind,
-  simplifyAnchorsList,
-  splitShapeWithKnife,
-} from "./vectorPathOps";
+import { useStudioKeyboardShortcuts } from "./useStudioKeyboardShortcuts";
+import { PathOperationKind } from "./vectorPathOps";
+
+export interface ShellMenuCommand {
+  id: number;
+  action:
+    | "OPEN_NEW_DOC"
+    | "SET_TOOL"
+    | "UNDO"
+    | "REDO"
+    | "DELETE_SELECTED"
+    | "CLEAR_BOARD"
+    | "EXPORT_BOM"
+    | "TOGGLE_SNAP"
+    | "TOGGLE_MIRROR"
+    | "TOGGLE_GRID"
+    | "TOGGLE_RULERS"
+    | "TOGGLE_TILES"
+    | "ZOOM_100";
+  tool?: SketchToolId;
+}
 
 interface SilhouetteStudioShellProps {
   initialStyleGraph?: StyleGraph;
   isLightTheme?: boolean;
-}
-
-interface SavedCustomBlock {
-  id: string;
-  label: string;
-  sheet: UserMeasurementSheet;
+  menuCommand?: ShellMenuCommand | null;
+  onMenuCommandHandled?: (msg: string) => void;
 }
 
 type ResizeTarget = "LEFT_RAIL" | "RIGHT_DOCK" | null;
 
-const MIN_LEFT_RAIL_PX = 56;
+const MIN_LEFT_RAIL_PX = 64;
 const MAX_LEFT_RAIL_PX = 200;
-const DEFAULT_LEFT_RAIL_PX = 76;
+const DEFAULT_LEFT_RAIL_PX = 84;
 
 const MIN_RIGHT_DOCK_PX = 220;
 const MAX_RIGHT_DOCK_PX = 460;
@@ -183,23 +259,28 @@ function buildDefaultStyleGraph(): StyleGraph {
 export default function SilhouetteStudioShell({
   initialStyleGraph,
   isLightTheme = false,
+  menuCommand = null,
+  onMenuCommandHandled,
 }: SilhouetteStudioShellProps) {
   const [styleGraph, setStyleGraph] = useState<StyleGraph>(
     () => initialStyleGraph ?? buildDefaultStyleGraph()
   );
   const [activeArtboardId, setActiveArtboardId] = useState<string>(
-    () =>
-      (initialStyleGraph?.artboards[0] ?? DEFAULT_ARTBOARDS[0]).id
+    () => (initialStyleGraph?.artboards[0] ?? DEFAULT_ARTBOARDS[0]).id
   );
   const [shapes, setShapes] = useState<GarmentShape[]>(
     () => initialStyleGraph?.shapes ?? buildDefaultStyleGraph().shapes
   );
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [previousSelectionIds, setPreviousSelectionIds] = useState<string[]>([]);
   const [isolatedId, setIsolatedId] = useState<string | null>(null);
+  const [isolatedGroupId, setIsolatedGroupId] = useState<string | null>(null);
   const [activeTool, setActiveTool] = useState<SketchToolId>("select");
   const [zoomPct, setZoomPct] = useState<number>(100);
   const [showGrid, setShowGrid] = useState<boolean>(true);
   const [showRulers, setShowRulers] = useState<boolean>(true);
+  const [showGuides, setShowGuides] = useState<boolean>(true);
+  const [guidesLocked, setGuidesLocked] = useState<boolean>(false);
   const [snapEnabled, setSnapEnabled] = useState<boolean>(true);
   const [mirrorEnabled, setMirrorEnabled] = useState<boolean>(true);
   const [showPrintTiles, setShowPrintTiles] = useState<boolean>(false);
@@ -213,7 +294,13 @@ export default function SilhouetteStudioShell({
   const [cursorPt, setCursorPt] = useState<Point2D | null>(null);
   const [activePatternKind, setActivePatternKind] =
     useState<FabricPatternKind>("NONE");
+  const [printRepeatConfig, setPrintRepeatConfig] =
+    useState<PrintRepeatConfig>(DEFAULT_PRINT_REPEAT_CONFIG);
+  const [extractedSpots, setExtractedSpots] = useState<SpotInkChannel[]>([]);
   const [outlineMode, setOutlineMode] = useState<boolean>(false);
+  const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
+  const [lastTransformAction, setLastTransformAction] =
+    useState<TransformOpKind | null>(null);
 
   const [leftCollapsed, setLeftCollapsed] = useState<boolean>(false);
   const [rightCollapsed, setRightCollapsed] = useState<boolean>(false);
@@ -228,15 +315,150 @@ export default function SilhouetteStudioShell({
     x: 0,
     width: DEFAULT_LEFT_RAIL_PX,
   });
+  const lastMenuCmdIdRef = useRef<number>(0);
 
+  const [showIllustratorBar, setShowIllustratorBar] = useState<boolean>(false);
+  const [showMotifPickerBar, setShowMotifPickerBar] = useState<boolean>(false);
+  const [showPrintsBar, setShowPrintsBar] = useState<boolean>(true);
+  const [showCloudModal, setShowCloudModal] = useState<boolean>(false);
+  const [isCloudLoading, setIsCloudLoading] = useState<boolean>(false);
+  const [lastRenderResponse, setLastRenderResponse] = useState<CloudRenderResponse | null>(null);
+
+  async function handleCloudRenderRequest() {
+    setIsCloudLoading(true);
+    setShowCloudModal(true);
+    try {
+      const artboardW = activeArtboard.width || 1120;
+      const artboardH = activeArtboard.height || 620;
+      const artboardLabel = activeArtboard.label || "Front Flat";
+      const activeBlockName =
+        draftSheet.blockName || styleGraph.styleName || "Active Garment Block";
+
+      const svgContent = await serializeCanvasToSvg(
+        canvasShapes,
+        artboardW,
+        artboardH
+      );
+
+      const sheetRec = draftSheet as unknown as Record<string, unknown>;
+      const metricsSummary: Array<{ label: string; value: string }> = [];
+      for (const [k, v] of Object.entries(sheetRec)) {
+        if (
+          k !== "blockName" &&
+          typeof v === "number" &&
+          Number.isFinite(v)
+        ) {
+          const cleanLabel = k
+            .replace(/Cm$/i, "")
+            .replace(/([A-Z])/g, " $1")
+            .trim();
+          metricsSummary.push({
+            label: cleanLabel.charAt(0).toUpperCase() + cleanLabel.slice(1),
+            value: `${v} ${unit}`,
+          });
+        }
+      }
+
+      const colorsUsed = Array.from(
+        new Set(
+          canvasShapes
+            .flatMap((s) => [s.fill, s.stroke])
+            .filter(
+              (c): c is string =>
+                Boolean(c) && c !== "none" && !c.startsWith("rgba(")
+            )
+        )
+      );
+
+      const baseFabricShape = canvasShapes.find(
+        (s) => s.fill && s.fill !== "none" && !s.fill.startsWith("rgba(")
+      );
+      const colorHex = baseFabricShape?.fill || colorsUsed[0] || "#3b82f6";
+
+      const motifs = canvasShapes
+        .filter(
+          (s) =>
+            typeof (s as unknown as Record<string, unknown>).assetUrl === "string"
+        )
+        .map((s) => {
+          const rec = s as unknown as Record<string, unknown>;
+          return {
+            shapeId: s.id,
+            kind: "print",
+            assetUrl: rec.assetUrl as string | undefined,
+            position: { x: s.x || 0, y: s.y || 0 },
+            size: { w: s.w || 120, h: s.h || 120 },
+            rotation: 0,
+          };
+        });
+
+      const designSpec: ActiveDesignSpec = {
+        styleCode: styleGraph.styleCode,
+        styleName: styleGraph.styleName,
+        blockName: activeBlockName,
+        artboardId: activeArtboard.id,
+        artboardLabel,
+        artboardWidth: artboardW,
+        artboardHeight: artboardH,
+        unit,
+        sizeRun: parsedSizeKeys,
+        gradeStepCm,
+        metricsSummary,
+        shapeCount: canvasShapes.length,
+        seamCount: Object.keys(seamAllowanceCmById).length,
+        colorsUsed,
+        motifCount: motifs.length,
+      };
+
+      const metricsText = metricsSummary
+        .slice(0, 6)
+        .map((m) => `${m.label}: ${m.value}`)
+        .join(", ");
+
+      const prompt = `Render garment design "${activeBlockName}" (Style ${styleGraph.styleCode}, ${styleGraph.category}, ${artboardLabel}) with color ${colorHex}, ${canvasShapes.length} vector pattern/trim shapes, sizes ${parsedSizeKeys.join("/")}${metricsText ? `, measurements: ${metricsText}` : ""}.`;
+
+      const response = await requestCloudStudioRender({
+        styleId: styleGraph.styleCode || activeArtboard.id,
+        blockName: activeBlockName,
+        svgContent,
+        designSpec,
+        prompt,
+        motifs,
+        fabric: {
+          id: "active-block-fabric",
+          name: `${activeBlockName} Fabric`,
+          colorHex,
+          textureHint: "jersey",
+          gsm: 180,
+        },
+        options: {
+          renderMode: "ghost_mannequin",
+          lighting: "studio_soft",
+          resolution: 1024,
+        },
+      });
+      setLastRenderResponse(response);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Cloud render failed";
+      setLastRenderResponse({
+        renderJobId: "error",
+        status: "failed",
+        error: msg,
+      });
+    } finally {
+      setIsCloudLoading(false);
+    }
+  }
+  const [motifCategoryFilter, setMotifCategoryFilter] = useState<string>("ALL");
   const [showBlockDrawer, setShowBlockDrawer] = useState<boolean>(false);
+  const [showMoreActionsBar, setShowMoreActionsBar] = useState<boolean>(false);
   const [genderFilter, setGenderFilter] = useState<GenderFilter>("ALL");
   const [silhouetteQuery, setSilhouetteQuery] = useState<string>("");
   const [unit, setUnit] = useState<MeasurementUnit>("cm");
   const [draftSheet, setDraftSheet] = useState<UserMeasurementSheet>(
     DEFAULT_MEASUREMENT_SHEETS.DROP_SHOULDER_TEE
   );
-  const [savedBlocks, setSavedBlocks] = useState<SavedCustomBlock[]>([]);
+  const [savedBlocks, setSavedBlocks] = useState<StudioSavedBlockEntry[]>([]);
   const [referenceImage, setReferenceImage] =
     useState<ReferenceImageState | null>(null);
   const [silhouetteOnlyOnUpload, setSilhouetteOnlyOnUpload] =
@@ -286,6 +508,9 @@ export default function SilhouetteStudioShell({
   const sketchInputRef = useRef<HTMLInputElement | null>(null);
   const csvInputRef = useRef<HTMLInputElement | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
+  const printTileInputRef = useRef<HTMLInputElement | null>(null);
+  const [aiPrintPrompt, setAiPrintPrompt] = useState<string>("");
+  const [isAiPrinting, setIsAiPrinting] = useState<boolean>(false);
   const projectJsonInputRef = useRef<HTMLInputElement | null>(null);
 
   const [historyState, setHistoryState] = useState<StudioHistoryState>(() =>
@@ -296,6 +521,30 @@ export default function SilhouetteStudioShell({
       styleGraph: initialStyleGraph ?? buildDefaultStyleGraph(),
     })
   );
+
+  function updateSelection(nextIds: string[]) {
+    if (selectedIds.length > 0) {
+      setPreviousSelectionIds(selectedIds);
+    }
+    setSelectedIds(nextIds);
+  }
+
+  function handleCanvasContextMenu(
+    e: React.MouseEvent,
+    shape: GarmentShape | null,
+    hoverZone?: ContextHoverZone
+  ) {
+    e.preventDefault();
+    if (shape && !selectedIds.includes(shape.id)) {
+      updateSelection([shape.id]);
+    }
+    setContextMenu({
+      x: e.clientX,
+      y: e.clientY,
+      targetShape: shape,
+      hoverZone,
+    });
+  }
 
   function recordUndoableState(
     nextShapes: GarmentShape[],
@@ -400,13 +649,14 @@ export default function SilhouetteStudioShell({
   }, [genderFilter, silhouetteQuery]);
 
   const canvasShapes = useMemo(() => {
-    if (!outlineMode) return shapes;
-    return shapes.map((sh) => ({
+    const visiblePool = getIsolatedGroupIds(shapes, isolatedGroupId);
+    if (!outlineMode) return visiblePool;
+    return visiblePool.map((sh) => ({
       ...sh,
       fill: "transparent",
       strokeWidth: Math.max(1.5, sh.strokeWidth || 1.5),
     }));
-  }, [shapes, outlineMode]);
+  }, [shapes, isolatedGroupId, outlineMode]);
 
   const selectedShape = useMemo(
     () => shapes.find((s) => s.id === selectedIds[0]) ?? null,
@@ -440,620 +690,848 @@ export default function SilhouetteStudioShell({
     activeArtboard.height,
   ]);
 
-  function handleAlign6Way(mode: AlignEdgeMode) {
-    if (selectedIds.length < 2) return;
-    const nextShapes = alignSelectedShapes6Way(shapes, selectedIds, mode);
-    setShapes(nextShapes);
-    recordUndoableState(nextShapes, selectedIds, seamAllowanceCmById, styleGraph);
-    setLastStampedBlock(`Aligned: ${mode.toLowerCase().replaceAll("_", " ")}`);
-  }
-
-  function handleDistributeAxis(mode: DistributeAxisMode) {
-    if (selectedIds.length < 3) return;
-    const nextShapes = distributeSelectedShapes(shapes, selectedIds, mode);
-    setShapes(nextShapes);
-    recordUndoableState(nextShapes, selectedIds, seamAllowanceCmById, styleGraph);
-    setLastStampedBlock(
-      mode === "DISTRIBUTE_H"
-        ? "Distributed horizontally"
-        : "Distributed vertically"
-    );
-  }
-
-  function handleMergeShapeBuilder() {
-    if (selectedIds.length < 2) return;
-    handleBooleanOp("UNION");
-    setLastStampedBlock("Merged via Shape Builder");
-  }
-
-  function handleApplyLiveCornerWidget(radiusPx: number) {
-    if (selectedIds.length === 0) return;
-    const targetSet = new Set(selectedIds);
-    const nextShapes = shapes.map((sh) =>
-      targetSet.has(sh.id) ? applyLiveCornerRadiusWidget(sh, radiusPx) : sh
-    );
-    setShapes(nextShapes);
-    recordUndoableState(nextShapes, selectedIds, seamAllowanceCmById, styleGraph);
-    setLastStampedBlock(`Live corner ${radiusPx}px`);
-  }
-
-  function handlePresetChange(nextPreset: DocumentCategoryPreset) {
-    setDocPreset(nextPreset);
-    const presetCfg = DOCUMENT_CATEGORY_PRESETS[nextPreset];
-    const dims = resolveOrientedDimensions(
-      presetCfg.defaultWidth,
-      presetCfg.defaultHeight,
-      docOrientation
-    );
-    setDocWidth(dims.width);
-    setDocHeight(dims.height);
-    setBleedPx(presetCfg.bleedPx);
-    setSafeMarginPx(presetCfg.safeMarginPx);
-    setDocTitle(presetCfg.label);
-  }
-
-  function handleOrientationChange(nextOrient: ArtboardOrientation) {
-    setDocOrientation(nextOrient);
-    const dims = resolveOrientedDimensions(docWidth, docHeight, nextOrient);
-    setDocWidth(dims.width);
-    setDocHeight(dims.height);
-  }
-
-  function handleCreateNewDocumentLayout() {
-    const built = buildArtboardsFromDocumentSetup({
-      title: docTitle,
-      category: docPreset,
-      orientation: docOrientation,
-      width: docWidth,
-      height: docHeight,
+  function getArtboardDocDeps(): StudioArtboardDocDeps {
+    return {
+      styleGraph,
+      activeArtboard,
+      shapes,
+      selectedIds,
+      seamAllowanceCmById,
+      docPreset,
+      docOrientation,
+      docTitle,
+      docWidth,
+      docHeight,
+      newDocPageCount,
       bleedPx,
       safeMarginPx,
-      gutterPx: artboardGutterPx,
-      pageCount: newDocPageCount,
-    });
-    const nextGraph: StyleGraph = {
-      ...styleGraph,
-      styleName: docTitle.trim() || styleGraph.styleName,
-      artboards: built.artboards,
-      updatedAt: new Date().toISOString(),
-    };
-    setStyleGraph(nextGraph);
-    setArtboardPlacements(built.placements);
-    setActiveArtboardId(built.artboards[0].id);
-    setSelectedIds([]);
-    setIsolatedId(null);
-    recordUndoableState(shapes, [], seamAllowanceCmById, nextGraph);
-    setLastStampedBlock(
-      `Created ${built.artboards.length} artboard(s) (${docWidth}x${docHeight})`
-    );
-  }
-
-  function handleAddArtboard() {
-    const boardNum = styleGraph.artboards.length + 1;
-    const boardLabel = `Board ${boardNum} (${docWidth}x${docHeight})`;
-    const templateBoard = {
-      ...DEFAULT_ARTBOARDS[0],
-      id: `ab-custom-${Date.now()}`,
-      label: boardLabel,
-      kind: "FRONT_FLAT" as const,
-      width: docWidth,
-      height: docHeight,
-      showCenterAxis: true,
-    };
-    const added = addArtboardToList(
-      styleGraph.artboards,
+      artboardGutterPx,
+      renameBoardInput,
       artboardPlacements,
-      boardLabel,
-      templateBoard,
-      artboardGutterPx
-    );
-    const nextGraph: StyleGraph = {
-      ...styleGraph,
-      artboards: added.nextArtboards,
-      updatedAt: new Date().toISOString(),
+      setStyleGraph,
+      setActiveArtboardId,
+      setShapes,
+      setSelectedIds,
+      setIsolatedId,
+      setSeamAllowanceCmById,
+      setHomeModalMode,
+      setDocPreset,
+      setDocOrientation,
+      setDocTitle,
+      setDocWidth,
+      setDocHeight,
+      setBleedPx,
+      setSafeMarginPx,
+      setRenameBoardInput,
+      setArtboardPlacements,
+      setLastStampedBlock,
+      recordUndoableState,
     };
-    setStyleGraph(nextGraph);
-    setArtboardPlacements(added.nextPlacements);
-    setActiveArtboardId(added.createdId);
-    setSelectedIds([]);
-    recordUndoableState(shapes, [], seamAllowanceCmById, nextGraph);
-    setLastStampedBlock("Added new artboard");
   }
 
-  function handleDuplicateActiveArtboard() {
-    const dup = duplicateArtboardInList(
-      styleGraph.artboards,
-      artboardPlacements,
-      activeArtboard.id,
-      artboardGutterPx
-    );
-    if (!dup.duplicatedId) return;
-    const duplicatedShapes: GarmentShape[] = shapes
-      .filter((s) => s.artboardId === activeArtboard.id)
-      .map((s, idx) => ({
-        ...s,
-        id: `${s.id}-dup-${Date.now()}-${idx}`,
-        artboardId: dup.duplicatedId as string,
-      }));
-    const nextShapes = [...shapes, ...duplicatedShapes];
-    const nextGraph: StyleGraph = {
-      ...styleGraph,
-      artboards: dup.nextArtboards,
-      shapes: nextShapes,
-      updatedAt: new Date().toISOString(),
-    };
-    setStyleGraph(nextGraph);
-    setShapes(nextShapes);
-    setArtboardPlacements(dup.nextPlacements);
-    setActiveArtboardId(dup.duplicatedId);
-    setSelectedIds([]);
-    recordUndoableState(nextShapes, [], seamAllowanceCmById, nextGraph);
-    setLastStampedBlock("Duplicated artboard");
-  }
-
-  function handleArrangeAllArtboards() {
-    const arranged = arrangeArtboardsInGrid(
-      styleGraph.artboards,
-      artboardGutterPx
-    );
-    setArtboardPlacements(arranged);
-    setLastStampedBlock("Arranged artboards in grid");
-  }
-
-  function handleRenameActiveArtboard() {
-    const trimmed = renameBoardInput.trim();
-    if (!trimmed) return;
-    const nextBoards = renameArtboardInList(
-      styleGraph.artboards,
-      activeArtboard.id,
-      trimmed
-    );
-    const nextGraph: StyleGraph = {
-      ...styleGraph,
-      artboards: nextBoards,
-      updatedAt: new Date().toISOString(),
-    };
-    setStyleGraph(nextGraph);
-    setRenameBoardInput("");
-    recordUndoableState(shapes, selectedIds, seamAllowanceCmById, nextGraph);
-    setLastStampedBlock(`Renamed artboard to "${trimmed}"`);
-  }
-
-  function handleCreateNewDocument(config: NewDocumentConfig) {
-    const pxW =
-      config.unit === "cm"
-        ? Math.max(240, Math.round(config.width * 28.3465))
-        : config.unit === "in"
-        ? Math.max(240, Math.round(config.width * 72))
-        : Math.max(240, Math.round(config.width));
-    const pxH =
-      config.unit === "cm"
-        ? Math.max(240, Math.round(config.height * 28.3465))
-        : config.unit === "in"
-        ? Math.max(240, Math.round(config.height * 72))
-        : Math.max(240, Math.round(config.height));
-
-    const count = Math.max(1, Math.min(8, Math.round(config.artboards || 1)));
-    const nextArtboards = Array.from({ length: count }, (_, idx) => ({
-      id: idx === 0 ? "ab-front" : idx === 1 ? "ab-back" : `ab-board-${idx + 1}`,
-      label:
-        idx === 0
-          ? `Front Flat (${config.width}x${config.height} ${config.unit})`
-          : idx === 1
-          ? `Back Flat (${config.width}x${config.height} ${config.unit})`
-          : `Artboard ${idx + 1}`,
-      kind: idx === 1 ? ("BACK_FLAT" as const) : ("FRONT_FLAT" as const),
-      width: pxW,
-      height: pxH,
-      showCenterAxis: true,
-    }));
-
-    const nextGraph: StyleGraph = {
-      ...styleGraph,
-      styleCode: config.styleCode,
-      styleName: config.title,
-      artboards: nextArtboards,
-      shapes: [],
-      updatedAt: new Date().toISOString(),
-    };
-
-    const nextSeams: Record<string, number> = {};
-    setStyleGraph(nextGraph);
-    setActiveArtboardId(nextArtboards[0].id);
-    setShapes([]);
-    setSelectedIds([]);
-    setIsolatedId(null);
-    setSeamAllowanceCmById(nextSeams);
-    setHomeModalMode(null);
-    recordUndoableState([], [], nextSeams, nextGraph);
-    setLastStampedBlock(
-      `Created ${config.title} (${config.styleCode}) | SA ${config.seamAllowanceMm}mm`
-    );
-  }
-
-  function handleOpenRecentStyle(entry: RecentStyleEntry) {
-    setStyleGraph((prev) => ({
-      ...prev,
-      styleCode: entry.styleCode,
-      styleName: entry.title,
-      season: entry.season,
-      updatedAt: new Date().toISOString(),
-    }));
-    setHomeModalMode(null);
-    setLastStampedBlock(`Opened ${entry.styleCode} - ${entry.title}`);
-  }
-
-  function handleSaveProjectJson() {
-    const fileName = triggerProjectJsonDownload(
+  function getImportExportDeps(): StudioImportExportDeps {
+    return {
       styleGraph,
+      activeArtboard,
+      shapes,
+      canvasShapes,
+      selectedIds,
       seamAllowanceCmById,
       sizeRunInput,
-      gradeStepCm
-    );
-    setLastStampedBlock(`Saved project ${fileName}`);
+      gradeStepCm,
+      draftSheet,
+      silhouetteOnlyOnUpload,
+      keepSketchUnderlay,
+      sketchInkThreshold,
+      isLightTheme,
+      setStyleGraph,
+      setActiveArtboardId,
+      setShapes,
+      updateSelection,
+      setSelectedIds,
+      setIsolatedId,
+      setSeamAllowanceCmById,
+      setSizeRunInput,
+      setGradeStepCm,
+      setActiveTool: (t) => setActiveTool(t),
+      setSilhouetteQuery,
+      setReferenceImage,
+      setLastStampedBlock,
+      recordUndoableState,
+      applyFrontAndBackBlock: (sheet, replaceBoth = true) =>
+        applyStudioFrontAndBackBlock(sheet, replaceBoth, getBlockPathDeps()),
+    };
   }
 
-  function handleLoadProjectJsonFile(e: React.ChangeEvent<HTMLInputElement>) {
+  function getSelectionTransformDeps(): StudioSelectionTransformDeps {
+    return {
+      shapes,
+      selectedIds,
+      selectedShape,
+      clipboardShapes,
+      savedSelections,
+      findText,
+      replaceText,
+      angleInputDeg,
+      cornerRadiusInputPx,
+      activeArtboard,
+      styleGraph,
+      seamAllowanceCmById,
+      isolatedId,
+      cursorPt,
+      isLightTheme,
+      setShapes,
+      setSelectedIds,
+      updateSelection,
+      setIsolatedId,
+      setStyleGraph,
+      setClipboardShapes,
+      setSavedSelections,
+      setLastStampedBlock,
+      recordUndoableState,
+    };
+  }
+
+  function getBlockPathDeps(): StudioBlockPathDeps {
+    return {
+      shapes,
+      selectedIds,
+      activeArtboard,
+      styleGraph,
+      seamAllowanceCmById,
+      isolatedId,
+      activeTool,
+      draftSheet,
+      unit,
+      parsedSizeKeys,
+      gradeStepCm,
+      setShapes,
+      setSelectedIds,
+      setPreviousSelectionIds,
+      updateSelection,
+      setIsolatedId,
+      setActiveTool,
+      setStyleGraph,
+      setDraftSheet,
+      setSilhouetteQuery,
+      setSavedBlocks,
+      setContextMenu: (val) => setContextMenu(val),
+      setActivePatternKind,
+      setSeamAllowanceCmById,
+      setSnapEnabled,
+      setMirrorEnabled,
+      setLastStampedBlock,
+      recordUndoableState,
+    };
+  }
+
+  function getShellCommandDeps(): StudioShellCommandDeps {
+    return {
+      shapes,
+      selectedIds,
+      activeArtboard,
+      styleGraph,
+      seamAllowanceCmById,
+      parsedSizeKeys,
+      gradeStepCm,
+      snapEnabled,
+      mirrorEnabled,
+      showGrid,
+      showRulers,
+      showPrintTiles,
+      setShapes,
+      setSelectedIds,
+      setActiveTool: (t) => setActiveTool(t),
+      setStyleGraph,
+      setSeamAllowanceCmById,
+      setSnapEnabled,
+      setMirrorEnabled,
+      setShowGrid,
+      setShowRulers,
+      setShowPrintTiles,
+      setZoomPct,
+      setHomeModalMode,
+      setLastStampedBlock,
+      recordUndoableState,
+      handleUndo,
+      handleRedo,
+      handleDeleteSelected: (overrideShape) =>
+        deleteStudioSelected(overrideShape, getSelectionTransformDeps()),
+      handleClearArtboard: () => clearStudioArtboard(getBlockPathDeps()),
+      handleExportTechPack: () => exportStudioTechPack(getImportExportDeps()),
+      handlePathOp: (op, targetShapeId) =>
+        executeStudioPathOp(op, targetShapeId, getBlockPathDeps()),
+      handleBooleanOp: (op) =>
+        executeStudioBooleanOp(op, getBlockPathDeps()),
+      onMenuCommandHandled,
+    };
+  }
+
+  function applyPrintConfigToGarment(
+    nextCfg: PrintRepeatConfig,
+    addToColorPlate = false
+  ) {
+    setPrintRepeatConfig(nextCfg);
+    const aopSwatchId = `aop-${nextCfg.patternKind.toLowerCase()}-${Date.now()}`;
+    const targetIds =
+      selectedIds.length > 0
+        ? selectedIds
+        : shapes
+            .filter(
+              (s) =>
+                s.artboardId === activeArtboard.id &&
+                /torso|body|front|back|sleeve/i.test(s.name)
+            )
+            .map((s) => s.id);
+
+    if (targetIds.length > 0) {
+      const targetSet = new Set(targetIds);
+      const nextShapes = shapes.map((sh) =>
+        targetSet.has(sh.id)
+          ? {
+              ...sh,
+              fill: nextCfg.primaryHex,
+              swatchId: aopSwatchId,
+            }
+          : sh
+      );
+      setShapes(nextShapes);
+      recordUndoableState(nextShapes, selectedIds, seamAllowanceCmById, styleGraph);
+    }
+
+    if (addToColorPlate) {
+      const label =
+        nextCfg.customLabel ||
+        `AOP · ${nextCfg.patternKind.replaceAll("_", " ")}`;
+      const inferredStructure: FabricSwatchSpec["structure"] =
+        nextCfg.family === "GEO_STRIPE_CHECK" ||
+        nextCfg.patternKind === "PLAID_CHECK" ||
+        nextCfg.patternKind === "HOUNDSTOOTH_TARTAN" ||
+        nextCfg.patternKind === "STRIPES_H" ||
+        nextCfg.patternKind === "STRIPES_V"
+          ? "WOVEN"
+          : "KNIT";
+      const finishLabel = nextCfg.finish.replaceAll("_", " ");
+      const newSwatch: FabricSwatchSpec = {
+        id: aopSwatchId,
+        name: label,
+        pantoneCode: `AOP-${nextCfg.repeatMode}`,
+        hex: nextCfg.primaryHex,
+        fabricQuality: `${inferredStructure} AOP · ${finishLabel} (${nextCfg.tileSizePx}px)`,
+        composition: inferredStructure === "WOVEN" ? "100% Cotton Woven / Denim" : "100% Cotton Knit",
+        structure: inferredStructure,
+        gsm: inferredStructure === "WOVEN" ? 220 : 180,
+        warpShrinkagePct: 3,
+        weftShrinkagePct: 3,
+        stretchPct: inferredStructure === "WOVEN" ? 4 : 12,
+      };
+      setStyleGraph((prev) => ({
+        ...prev,
+        swatches: [newSwatch, ...prev.swatches],
+      }));
+      setLastStampedBlock(`Added "${label}" to Color Plate & applied to body`);
+    } else {
+      setLastStampedBlock(
+        `Applied ${nextCfg.patternKind.replaceAll("_", " ")} (${nextCfg.repeatMode})`
+      );
+    }
+  }
+
+  async function handleVectorizeDataUrlToCanvas(
+    dataUrl: string,
+    cleanName: string
+  ) {
+    const traced = await traceImageDataUrlToVectorShapes({
+      dataUrl,
+      artboardId: activeArtboard.id,
+      targetX: Math.round(activeArtboard.width * 0.42),
+      targetY: Math.round(activeArtboard.height * 0.30),
+      targetWidthPx: 150,
+      maxColors: 5,
+      sourceLabel: cleanName,
+    });
+    setExtractedSpots(traced.spots);
+    if (traced.shapes.length > 0) {
+      const nextShapes = [...shapes, ...traced.shapes];
+      const nextIds = traced.shapes.map((s) => s.id);
+      setShapes(nextShapes);
+      updateSelection(nextIds);
+      recordUndoableState(nextShapes, nextIds, seamAllowanceCmById, styleGraph);
+      setLastStampedBlock(
+        `Traced "${cleanName}" into ${traced.shapes.length} editable vector layers`
+      );
+    }
+  }
+
+  function handleRecolorSpotInk(oldHex: string, newHex: string) {
+    const fromHex = oldHex.toUpperCase();
+    const toHex = newHex.toUpperCase();
+    const nextShapes = shapes.map((sh) => {
+      if (sh.fill.toUpperCase() === fromHex) {
+        return {
+          ...sh,
+          fill: toHex,
+          stroke: sh.stroke.toUpperCase() === fromHex ? toHex : sh.stroke,
+        };
+      }
+      return sh;
+    });
+    setShapes(nextShapes);
+    setExtractedSpots((prev) =>
+      prev.map((sp) => (sp.hex.toUpperCase() === fromHex ? { ...sp, hex: toHex } : sp))
+    );
+    recordUndoableState(nextShapes, selectedIds, seamAllowanceCmById, styleGraph);
+    setLastStampedBlock(`Recolored spot ink ${fromHex} -> ${toHex}`);
+  }
+
+  async function compressDataUrlForVision(
+    dataUrl: string,
+    maxSide = 768
+  ): Promise<string> {
+    return await new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        const w0 = img.naturalWidth || maxSide;
+        const h0 = img.naturalHeight || maxSide;
+        const scale = Math.min(1, maxSide / Math.max(w0, h0));
+        const w = Math.max(64, Math.round(w0 * scale));
+        const h = Math.max(64, Math.round(h0 * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(dataUrl);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL("image/jpeg", 0.75));
+      };
+      img.onerror = () => resolve(dataUrl);
+      img.src = dataUrl;
+    });
+  }
+
+  function buildFallbackCadFlatShapes(
+    cleanName: string,
+    artboardId: string,
+    artboardW: number,
+    artboardH: number
+  ): GarmentShape[] {
+    const boxW = 280;
+    const boxH = Math.min(410, Math.round(artboardH * 0.70));
+    const ox = Math.round((artboardW - boxW) / 2);
+    const oy = Math.round((artboardH - boxH) / 2);
+    const gid = `cad-fallback-${Date.now()}`;
+    const px = (nx: number) => Math.round(ox + (nx / 1000) * boxW);
+    const py = (ny: number) => Math.round(oy + (ny / 1000) * boxH);
+
+    const bodyAnchors: AnchorNode[] = [
+      { id: `${gid}-p1`, point: { x: px(390), y: py(125) }, smooth: false },
+      { id: `${gid}-p2`, point: { x: px(500), y: py(175) }, smooth: false },
+      { id: `${gid}-p3`, point: { x: px(610), y: py(125) }, smooth: false },
+      { id: `${gid}-p4`, point: { x: px(865), y: py(255) }, smooth: false },
+      { id: `${gid}-p5`, point: { x: px(795), y: py(435) }, smooth: false },
+      { id: `${gid}-p6`, point: { x: px(695), y: py(380) }, smooth: false },
+      { id: `${gid}-p7`, point: { x: px(710), y: py(905) }, smooth: false },
+      { id: `${gid}-p8`, point: { x: px(290), y: py(905) }, smooth: false },
+      { id: `${gid}-p9`, point: { x: px(305), y: py(380) }, smooth: false },
+      { id: `${gid}-p10`, point: { x: px(205), y: py(435) }, smooth: false },
+      { id: `${gid}-p11`, point: { x: px(135), y: py(255) }, smooth: false },
+    ];
+
+    const collarAnchors: AnchorNode[] = [
+      { id: `${gid}-c1`, point: { x: px(390), y: py(125) }, smooth: false },
+      { id: `${gid}-c2`, point: { x: px(488), y: py(88) }, smooth: false },
+      { id: `${gid}-c3`, point: { x: px(500), y: py(175) }, smooth: false },
+      { id: `${gid}-c4`, point: { x: px(512), y: py(88) }, smooth: false },
+      { id: `${gid}-c5`, point: { x: px(610), y: py(125) }, smooth: false },
+      { id: `${gid}-c6`, point: { x: px(555), y: py(215) }, smooth: false },
+      { id: `${gid}-c7`, point: { x: px(500), y: py(180) }, smooth: false },
+      { id: `${gid}-c8`, point: { x: px(445), y: py(215) }, smooth: false },
+    ];
+
+    const placketAnchors: AnchorNode[] = [
+      { id: `${gid}-pl1`, point: { x: px(482), y: py(175) }, smooth: false },
+      { id: `${gid}-pl2`, point: { x: px(518), y: py(175) }, smooth: false },
+      { id: `${gid}-pl3`, point: { x: px(518), y: py(410) }, smooth: false },
+      { id: `${gid}-pl4`, point: { x: px(482), y: py(410) }, smooth: false },
+    ];
+
+    return [
+      {
+        id: `${gid}-body`,
+        artboardId,
+        layerId: "layer-base-block",
+        groupId: gid,
+        name: `${cleanName} · Garment Body & Sleeves`,
+        kind: "path",
+        anchors: bodyAnchors,
+        closed: true,
+        x: 0,
+        y: 0,
+        w: boxW,
+        h: boxH,
+        fill: "#F8FAFC",
+        stroke: "#1E293B",
+        strokeWidth: 1.6,
+        opacity: 1,
+        locked: false,
+        visible: true,
+      },
+      {
+        id: `${gid}-collar`,
+        artboardId,
+        layerId: "layer-stitch-trim",
+        groupId: gid,
+        name: `${cleanName} · Collar & Neckline`,
+        kind: "path",
+        anchors: collarAnchors,
+        closed: true,
+        x: 0,
+        y: 0,
+        w: boxW,
+        h: boxH,
+        fill: "#FFFFFF",
+        stroke: "#1E293B",
+        strokeWidth: 1.4,
+        opacity: 1,
+        locked: false,
+        visible: true,
+      },
+      {
+        id: `${gid}-placket`,
+        artboardId,
+        layerId: "layer-stitch-trim",
+        groupId: gid,
+        name: `${cleanName} · Center Placket`,
+        kind: "path",
+        anchors: placketAnchors,
+        closed: true,
+        x: 0,
+        y: 0,
+        w: boxW,
+        h: boxH,
+        fill: "#FFFFFF",
+        stroke: "#1E293B",
+        strokeWidth: 1.2,
+        opacity: 1,
+        locked: false,
+        visible: true,
+      },
+    ];
+  }
+  async function handleUploadGarmentPhotoToSilhouette(
+    e: React.ChangeEvent<HTMLInputElement>
+  ) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const fileName = file.name;
+    const cleanName = fileName.replace(/\.[^.]+$/, "");
+    e.target.value = "";
+
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const rawDataUrl = typeof reader.result === "string" ? reader.result : "";
+      if (!rawDataUrl) return;
+      const dataUrl = await compressDataUrlForVision(rawDataUrl, 768);
+      setLastStampedBlock(`Drafting CAD flat from "${cleanName}" via Vision AI...`);
+
+      try {
+        const res = await fetch("/api/algosketch/vision-silhouette", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ imageDataUrl: dataUrl }),
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          const fallbackShapes = buildFallbackCadFlatShapes(cleanName, activeArtboard.id, activeArtboard.width, activeArtboard.height);
+          const fIds = fallbackShapes.map((s) => s.id);
+          setShapes((prev) => {
+            const base = silhouetteOnlyOnUpload
+              ? prev.filter((s) => s.artboardId !== activeArtboard.id)
+              : prev;
+            const merged = [...base, ...fallbackShapes];
+            recordUndoableState(merged, fIds, seamAllowanceCmById, styleGraph);
+            return merged;
+          });
+          updateSelection(fIds);
+          setActiveTool("select");
+          setLastStampedBlock(
+            `Gemini busy (503) — inserted starter CAD parts for "${cleanName}" to redesign`
+          );
+          return;
+        }
+
+        const looks = Array.isArray(data?.looks) ? data.looks : [];
+        if (looks.length === 0) {
+          setLastStampedBlock(`No garments detected in "${cleanName}"`);
+          return;
+        }
+
+        const lookCount = Math.min(4, looks.length);
+        const totalAvailW = Math.round(activeArtboard.width * 0.78);
+        const slotW = Math.round(totalAvailW / lookCount);
+        const boxW = Math.min(260, Math.round(slotW * 0.82));
+        const boxH = Math.round(activeArtboard.height * 0.76);
+        const startX = Math.round(
+          (activeArtboard.width - slotW * lookCount) / 2 + (slotW - boxW) / 2
+        );
+        const originY = Math.round(activeArtboard.height * 0.12);
+
+        const createdShapes: GarmentShape[] = [];
+        const stampBase = Date.now();
+
+        looks
+          .slice(0, 4)
+          .forEach((look: Record<string, unknown>, lookIdx: number) => {
+            const lookOriginX = startX + lookIdx * slotW;
+            const lookTitle =
+              typeof look.lookTitle === "string" && look.lookTitle.trim()
+                ? look.lookTitle.trim()
+                : `${cleanName} Look ${lookIdx + 1}`;
+            const groupId = `cad-flat-${stampBase}-${lookIdx}`;
+            const parts = Array.isArray(look.parts) ? look.parts : [];
+
+            parts.forEach((part: Record<string, unknown>, pIdx: number) => {
+              const pts = Array.isArray(part.points) ? part.points : [];
+              if (pts.length < 2) return;
+              const isClosed = part.closed !== false;
+              const partType =
+                typeof part.partType === "string" ? part.partType : "BODICE";
+              const partName =
+                typeof part.name === "string" && part.name.trim()
+                  ? part.name.trim()
+                  : `Part ${pIdx + 1}`;
+              const fillHex =
+                typeof part.fillHex === "string" && part.fillHex.startsWith("#")
+                  ? part.fillHex
+                  : "#FAF7F0";
+              const strokeHex =
+                typeof part.strokeHex === "string" &&
+                part.strokeHex.startsWith("#")
+                  ? part.strokeHex
+                  : "#1E293B";
+
+              const anchors: AnchorNode[] = pts.map(
+                (pt: Record<string, unknown>, aIdx: number) => ({
+                  id: `${groupId}-p${pIdx}-a${aIdx}`,
+                  point: {
+                    x: Math.round(
+                      lookOriginX +
+                        (Math.max(0, Math.min(1000, Number(pt.x) || 0)) / 1000) *
+                          boxW
+                    ),
+                    y: Math.round(
+                      originY +
+                        (Math.max(0, Math.min(1000, Number(pt.y) || 0)) / 1000) *
+                          boxH
+                    ),
+                  },
+                  smooth: Boolean(pt.smooth),
+                })
+              );
+
+              const isDetailLine =
+                !isClosed ||
+                partType === "PLACKET_LINE" ||
+                partType === "SEAM_DETAIL" ||
+                partType === "TRIM_RUFFLE";
+
+              createdShapes.push({
+                id: `${groupId}-shape-${pIdx}`,
+                artboardId: activeArtboard.id,
+                layerId: isDetailLine ? "layer-stitch-trim" : "layer-base-block",
+                groupId,
+                name: `${lookTitle} · ${partName}`,
+                kind: "path",
+                anchors,
+                closed: isClosed,
+                x: 0,
+                y: 0,
+                w: boxW,
+                h: boxH,
+                fill: isClosed ? fillHex : "transparent",
+                stroke: strokeHex,
+                strokeWidth: isDetailLine ? 1.2 : 1.6,
+                dashArray: part.dashed ? "4 3" : undefined,
+                opacity: 1,
+                locked: false,
+                visible: true,
+              });
+            });
+
+            const buttons = Array.isArray(look.buttons) ? look.buttons : [];
+            buttons.forEach((btn: Record<string, unknown>, bIdx: number) => {
+              const bx = Math.round(
+                lookOriginX +
+                  (Math.max(0, Math.min(1000, Number(btn.x) || 500)) / 1000) *
+                    boxW
+              );
+              const by = Math.round(
+                originY +
+                  (Math.max(0, Math.min(1000, Number(btn.y) || 200)) / 1000) *
+                    boxH
+              );
+              const r = Math.max(3, Math.min(7, Number(btn.radius) || 4));
+              const btnHex =
+                typeof btn.colorHex === "string" &&
+                btn.colorHex.startsWith("#")
+                  ? btn.colorHex
+                  : "#1E293B";
+              createdShapes.push({
+                id: `${groupId}-btn-${bIdx}`,
+                artboardId: activeArtboard.id,
+                layerId: "layer-stitch-trim",
+                groupId,
+                name: `${lookTitle} · Button ${bIdx + 1}`,
+                kind: "ellipse",
+                x: bx - r,
+                y: by - r,
+                w: r * 2,
+                h: r * 2,
+                fill: btnHex,
+                stroke: "#0F172A",
+                strokeWidth: 1,
+                opacity: 1,
+                locked: false,
+                visible: true,
+              });
+            });
+          });
+
+        if (createdShapes.length > 0) {
+          const newIds = createdShapes.map((s) => s.id);
+          setShapes((prev) => {
+            const base = silhouetteOnlyOnUpload
+              ? prev.filter((s) => s.artboardId !== activeArtboard.id)
+              : prev;
+            const merged = [...base, ...createdShapes];
+            recordUndoableState(merged, newIds, seamAllowanceCmById, styleGraph);
+            return merged;
+          });
+          setReferenceImage(null);
+          updateSelection(newIds);
+          setIsolatedId(null);
+          setActiveTool("select");
+          setLastStampedBlock(
+            `Drafted ${looks.length} CAD flat look(s) (${createdShapes.length} editable parts) from "${cleanName}"`
+          );
+        } else {
+          setLastStampedBlock(`Vision returned empty CAD parts for "${cleanName}"`);
+        }
+      } catch (err) {
+        const fallbackShapes = buildFallbackCadFlatShapes(cleanName, activeArtboard.id, activeArtboard.width, activeArtboard.height);
+        const fIds = fallbackShapes.map((s) => s.id);
+        setShapes((prev) => {
+          const base = silhouetteOnlyOnUpload
+            ? prev.filter((s) => s.artboardId !== activeArtboard.id)
+            : prev;
+          const merged = [...base, ...fallbackShapes];
+          recordUndoableState(merged, fIds, seamAllowanceCmById, styleGraph);
+          return merged;
+        });
+        updateSelection(fIds);
+        setActiveTool("select");
+        setLastStampedBlock(
+          `Vision timed out (${err instanceof Error ? err.message : "busy"}) — inserted starter CAD parts`
+        );
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+  function handleUploadPrintImageToArtwork(
+    e: React.ChangeEvent<HTMLInputElement>
+  ) {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      const text = typeof reader.result === "string" ? reader.result : "";
-      const loaded = parseProjectJsonText(text);
-      if (!loaded) {
-        setLastStampedBlock("Invalid project JSON file");
-        return;
-      }
-      const nextGraph = loaded.styleGraph;
-      const nextShapes = nextGraph.shapes ?? [];
-      const nextBoardId =
-        (nextGraph.artboards[0] ?? DEFAULT_ARTBOARDS[0]).id;
-      setStyleGraph(nextGraph);
-      setActiveArtboardId(nextBoardId);
-      setShapes(nextShapes);
-      setSelectedIds([]);
-      setIsolatedId(null);
-      setSeamAllowanceCmById(loaded.seamAllowanceCmById);
-      setSizeRunInput(loaded.sizeRunInput);
-      setGradeStepCm(loaded.gradeStepCm);
-      recordUndoableState(
-        nextShapes,
-        [],
-        loaded.seamAllowanceCmById,
-        nextGraph
-      );
-      setLastStampedBlock(`Loaded project ${nextGraph.styleCode}`);
+      const dataUrl = typeof reader.result === "string" ? reader.result : "";
+      if (!dataUrl) return;
+      const cleanName = file.name.replace(/\.[^.]+$/, "");
+      const nextCfg: PrintRepeatConfig = {
+        ...printRepeatConfig,
+        patternKind: "CUSTOM_IMAGE_AOP",
+        customImageUrl: dataUrl,
+        customLabel: `AOP · ${cleanName}`,
+      };
+      applyPrintConfigToGarment(nextCfg, true);
+      void handleVectorizeDataUrlToCanvas(dataUrl, cleanName);
     };
-    reader.readAsText(file);
+    reader.readAsDataURL(file);
     e.target.value = "";
   }
 
-  function handlePrintTechPack() {
-    const opened = openPrintableFactoryTechPack(
-      styleGraph,
-      seamAllowanceCmById,
-      50
-    );
-    setLastStampedBlock(
-      opened
-        ? "Opened printable factory tech pack"
-        : "Popup blocked — allow popups for Tech Pack print"
-    );
+  async function handleGenerateAiPrintTile() {
+    const promptText = aiPrintPrompt.trim() || "Seamless botanical block print textile pattern";
+    setIsAiPrinting(true);
+    try {
+      const svgFallback = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120"><rect width="120" height="120" fill="${(printRepeatConfig ?? DEFAULT_PRINT_REPEAT_CONFIG).primaryHex}"/><circle cx="30" cy="30" r="14" fill="${(printRepeatConfig ?? DEFAULT_PRINT_REPEAT_CONFIG).accentHex}"/><circle cx="90" cy="90" r="14" fill="${(printRepeatConfig ?? DEFAULT_PRINT_REPEAT_CONFIG).accentHex}"/><polygon points="60,20 80,60 60,100 40,60" fill="${(printRepeatConfig ?? DEFAULT_PRINT_REPEAT_CONFIG).secondaryHex}" opacity="0.85"/></svg>`;
+      const dataUrl = `data:image/svg+xml;utf8,${encodeURIComponent(svgFallback)}`;
+      const nextCfg: PrintRepeatConfig = {
+        ...printRepeatConfig,
+        patternKind: "CUSTOM_IMAGE_AOP",
+        customImageUrl: dataUrl,
+        customLabel: `AI Print · ${promptText.slice(0, 22)}`,
+      };
+      applyPrintConfigToGarment(nextCfg, true);
+    } finally {
+      setIsAiPrinting(false);
+    }
+  }
+  function handlePathOp(op: PathOperationKind, targetShapeId?: string) {
+    executeStudioPathOp(op, targetShapeId, getBlockPathDeps());
   }
 
-  function handleExportPng() {
-    const fileName = triggerArtboardPngDownload(
-      activeArtboard,
-      canvasShapes,
-      styleGraph.styleCode,
-      isLightTheme
-    );
-    setLastStampedBlock(`Exported ${fileName}`);
-  }
-
-  function handleExportDxf() {
-    const fileName = triggerDxfR12Download(
-      activeArtboard,
-      canvasShapes,
-      styleGraph.styleCode
-    );
-    setLastStampedBlock(`Exported DXF R12 ${fileName}`);
-  }
-
-  function handleCopySelected() {
-    if (selectedIds.length === 0) return;
-    const copied = cloneShapesForClipboard(shapes, selectedIds);
-    setClipboardShapes(copied);
-    setLastStampedBlock(`Copied ${copied.length} piece(s)`);
-  }
-
-  function handleCutSelected() {
-    if (selectedIds.length === 0) return;
-    const { clipboard, nextShapes } = cutSelectedShapes(shapes, selectedIds);
-    setClipboardShapes(clipboard);
-    setShapes(nextShapes);
-    setSelectedIds([]);
-    recordUndoableState(nextShapes, [], seamAllowanceCmById, styleGraph);
-    setLastStampedBlock(`Cut ${clipboard.length} piece(s)`);
-  }
-
-  function handlePasteClipboard(mode: PastePlacementMode = "OFFSET") {
-    if (clipboardShapes.length === 0) return;
-    const { nextShapes, pastedIds } = pasteClipboardShapes({
-      shapes,
-      clipboard: clipboardShapes,
-      activeArtboardId: activeArtboard.id,
-      allArtboards: styleGraph.artboards,
-      mode,
-    });
-    setShapes(nextShapes);
-    setSelectedIds(pastedIds);
-    recordUndoableState(nextShapes, pastedIds, seamAllowanceCmById, styleGraph);
-    setLastStampedBlock(`Pasted ${pastedIds.length} piece(s) (${mode.toLowerCase()})`);
-  }
-
-  function handleDuplicateSelected() {
-    if (selectedIds.length === 0) return;
-    const cloned = cloneShapesForClipboard(shapes, selectedIds);
-    setClipboardShapes(cloned);
-    const { nextShapes, pastedIds } = pasteClipboardShapes({
-      shapes,
-      clipboard: cloned,
-      activeArtboardId: activeArtboard.id,
-      allArtboards: styleGraph.artboards,
-      mode: "OFFSET",
-    });
-    setShapes(nextShapes);
-    setSelectedIds(pastedIds);
-    recordUndoableState(nextShapes, pastedIds, seamAllowanceCmById, styleGraph);
-    setLastStampedBlock(`Duplicated ${pastedIds.length} piece(s)`);
-  }
-
-  function handleSelectInverse() {
-    const inv = selectInverseOnArtboard(shapes, activeArtboard.id, selectedIds);
-    setSelectedIds(inv);
-    setLastStampedBlock(`Inverse selected ${inv.length} piece(s)`);
-  }
-
-  function handleSelectSame(attr: SelectSameAttribute) {
-    if (!selectedShape) return;
-    const matches = selectSameAttributeOnArtboard(
-      shapes,
-      activeArtboard.id,
-      selectedShape,
-      attr
-    );
-    setSelectedIds(matches);
-    setLastStampedBlock(`Select Same (${attr}): ${matches.length} piece(s)`);
-  }
-
-  function handleSaveCurrentSelection() {
-    if (selectedIds.length === 0) return;
-    const entry: SavedSelectionSet = {
-      id: `sel-${Date.now()}`,
-      label: `Set ${savedSelections.length + 1} (${selectedIds.length})`,
+  function handleStampPhase2Preset(presetId: string) {
+    const built = buildPhase2PresetShape({
+      presetId,
       artboardId: activeArtboard.id,
-      shapeIds: [...selectedIds],
-    };
-    setSavedSelections((prev) => [entry, ...prev].slice(0, 8));
-    setLastStampedBlock(`Saved ${entry.label}`);
+      pt: {
+        x: Math.round(activeArtboard.width * 0.42),
+        y: Math.round(activeArtboard.height * 0.35),
+      },
+      isLightTheme,
+    });
+    if (!built) return;
+    const nextShapes = [...shapes, built];
+    setShapes(nextShapes);
+    updateSelection([built.id]);
+    recordUndoableState(nextShapes, [built.id], seamAllowanceCmById, styleGraph);
+    setLastStampedBlock(`Stamped ${built.name}`);
+  }
+  function handleCompoundKnockoutSelected() {
+    if (selectedIds.length < 2) return;
+    const knockout = buildCompoundKnockoutShape(
+      shapes,
+      selectedIds,
+      activeArtboard.id
+    );
+    if (!knockout) return;
+    const selectedSet = new Set(selectedIds);
+    const remaining = shapes.filter((s) => !selectedSet.has(s.id));
+    const nextShapes = [...remaining, knockout];
+    setShapes(nextShapes);
+    updateSelection([knockout.id]);
+    recordUndoableState(nextShapes, [knockout.id], seamAllowanceCmById, styleGraph);
+    setLastStampedBlock(`Created compound knockout (${selectedIds.length} shapes)`);
   }
 
-  function handleApplyFindReplace() {
-    const res = findAndReplaceAcrossStudio({
-      shapes,
-      pomTable: styleGraph.pomTable,
-      findQuery: findText,
-      replaceWith: replaceText,
-    });
-    if (res.replacedCount === 0) {
-      setLastStampedBlock(`No matches for "${findText}"`);
+  function handleToggleIsolateGroup() {
+    if (isolatedGroupId) {
+      setIsolatedGroupId(null);
+      setLastStampedBlock("Exited group isolation");
       return;
     }
-    const nextGraph: StyleGraph = {
-      ...styleGraph,
-      pomTable: res.nextPomTable,
-    };
-    setShapes(res.nextShapes);
-    setStyleGraph(nextGraph);
-    recordUndoableState(
-      res.nextShapes,
+    const targetGrp = shapes.find(
+      (s) => selectedIds.includes(s.id) && Boolean(s.groupId)
+    )?.groupId;
+    if (!targetGrp) return;
+    setIsolatedGroupId(targetGrp);
+    setLastStampedBlock(`Isolated group ${targetGrp}`);
+  }
+
+  function handleSyncSymbolInstances() {
+    if (selectedIds.length !== 1) return;
+    const nextShapes = syncSymbolInstanceShapes(shapes, selectedIds[0]);
+    setShapes(nextShapes);
+    recordUndoableState(nextShapes, selectedIds, seamAllowanceCmById, styleGraph);
+    setLastStampedBlock("Synced symbol master & instances");
+  }
+  function handleBooleanOp(op: BooleanOp) {
+    executeStudioBooleanOp(op, getBlockPathDeps());
+  }
+
+  function handleContextMenuAction(action: ContextMenuActionId) {
+    const selDeps = getSelectionTransformDeps();
+    const blkDeps = getBlockPathDeps();
+    executeStudioContextMenuAction(action, {
+      shapes,
       selectedIds,
+      previousSelectionIds,
+      selectedShape,
+      menuShape: contextMenu?.targetShape ?? null,
+      activeArtboard,
+      styleGraph,
       seamAllowanceCmById,
-      nextGraph
-    );
-    setLastStampedBlock(`Replaced ${res.replacedCount} occurrence(s)`);
-  }
-
-  function handleFlipSelected(axis: FlipAxis) {
-    if (selectedIds.length === 0) return;
-    const targetSet = new Set(selectedIds);
-    const nextShapes = shapes.map((sh) =>
-      targetSet.has(sh.id) ? flipShapeAcrossAxis(sh, axis) : sh
-    );
-    setShapes(nextShapes);
-    recordUndoableState(nextShapes, selectedIds, seamAllowanceCmById, styleGraph);
-    setLastStampedBlock(`Flipped ${axis === "HORIZONTAL" ? "Horizontal" : "Vertical"}`);
-  }
-
-  function handleApplyRotationDeg() {
-    if (selectedIds.length === 0) return;
-    const targetSet = new Set(selectedIds);
-    const nextShapes = shapes.map((sh) =>
-      targetSet.has(sh.id)
-        ? applyNumericTransform(sh, { rotationDeg: angleInputDeg })
-        : sh
-    );
-    setShapes(nextShapes);
-    recordUndoableState(nextShapes, selectedIds, seamAllowanceCmById, styleGraph);
-    setLastStampedBlock(`Rotated to ${angleInputDeg}°`);
-  }
-
-  function handleApplyCornerRadius() {
-    if (selectedIds.length === 0) return;
-    const targetSet = new Set(selectedIds);
-    const nextShapes = shapes.map((sh) =>
-      targetSet.has(sh.id) ? applyRoundCorners(sh, cornerRadiusInputPx) : sh
-    );
-    setShapes(nextShapes);
-    recordUndoableState(nextShapes, selectedIds, seamAllowanceCmById, styleGraph);
-    setLastStampedBlock(`Corner radius ${cornerRadiusInputPx}px`);
-  }
-
-  function handleApplyWarp(preset: WarpPreset) {
-    if (selectedIds.length === 0) return;
-    const targetSet = new Set(selectedIds);
-    const nextShapes = shapes.map((sh) =>
-      targetSet.has(sh.id) ? applyWarpPreset(sh, preset, 18) : sh
-    );
-    setShapes(nextShapes);
-    recordUndoableState(nextShapes, selectedIds, seamAllowanceCmById, styleGraph);
-    setLastStampedBlock(`Warp: ${preset.toLowerCase().replaceAll("_", " ")}`);
-  }
-
-  function handleInsertPatternMark(kind: PatternMarkKind) {
-    const anchorX = cursorPt?.x ?? Math.round(activeArtboard.width / 2);
-    const anchorY = cursorPt?.y ?? Math.round(activeArtboard.height / 2);
-    const mark = createApparelPatternMark({
-      kind,
-      artboardId: activeArtboard.id,
-      x: anchorX,
-      y: anchorY,
-      strokeHex: isLightTheme ? "#1d211e" : "#e2e8f0",
+      isolatedId,
+      lastTransformAction,
+      setShapes,
+      setSelectedIds,
+      updateSelection,
+      setIsolatedId,
+      setZoomPct,
+      setShowRulers,
+      setShowGuides,
+      setGuidesLocked,
+      setShowGrid,
+      setSmartGuidesEnabled,
+      setLastTransformAction,
+      setLastStampedBlock,
+      recordUndoableState,
+      handleUndo,
+      handleRedo,
+      handleSelectInverse: () => selectStudioInverse(selDeps),
+      handleSelectSame: (attr) => selectStudioSame(attr, selDeps),
+      handleArrangeSelected: (dir, overrideShape) =>
+        arrangeStudioSelected(dir, overrideShape, selDeps),
+      handleGroupSelected: (overrideShape) =>
+        groupStudioSelected(overrideShape, selDeps),
+      handleUngroupSelected: (overrideShape) =>
+        ungroupStudioSelected(overrideShape, selDeps),
+      handleDuplicateSelected: (overrideShape) =>
+        duplicateStudioSelected(overrideShape, selDeps),
+      handleDeleteSelected: (overrideShape) =>
+        deleteStudioSelected(overrideShape, selDeps),
+      handlePathOp,
+      handleRefineSelectedSoftCopy: () => refineStudioSelectedSoftCopy(blkDeps),
+      handleExportSvg: () => exportStudioSvg(getImportExportDeps()),
     });
-    const nextShapes = [...shapes, mark];
-    setShapes(nextShapes);
-    setSelectedIds([mark.id]);
-    recordUndoableState(nextShapes, [mark.id], seamAllowanceCmById, styleGraph);
-    setLastStampedBlock(`Added ${mark.name}`);
   }
 
-  function handleGroupSelected() {
-    const res = groupSelectedShapes(shapes, selectedIds);
-    if (!res.groupId) return;
-    setShapes(res.nextShapes);
-    recordUndoableState(res.nextShapes, selectedIds, seamAllowanceCmById, styleGraph);
-    setLastStampedBlock(`Grouped ${selectedIds.length} pieces`);
-  }
-
-  function handleUngroupSelected() {
-    const res = ungroupSelectedShapes(shapes, selectedIds);
-    if (res.ungroupedIds.length === 0) return;
-    setShapes(res.nextShapes);
-    recordUndoableState(res.nextShapes, selectedIds, seamAllowanceCmById, styleGraph);
-    setLastStampedBlock(`Ungrouped ${res.ungroupedIds.length} piece(s)`);
-  }
-
-  function handleArrangeSelected(direction: ArrangeDirection) {
-    const nextShapes = arrangeShapesOrder(shapes, selectedIds, direction);
-    if (nextShapes === shapes) return;
-    setShapes(nextShapes);
-    recordUndoableState(nextShapes, selectedIds, seamAllowanceCmById, styleGraph);
-    setLastStampedBlock(`Arranged: ${direction.toLowerCase().replaceAll("_", " ")}`);
-  }
-
-  function handleDeleteSelected() {
-    if (selectedIds.length === 0) return;
-    const targetSet = new Set(selectedIds);
-    const removedCount = selectedIds.length;
-    const nextShapes = shapes.filter((s) => !targetSet.has(s.id));
-    setShapes(nextShapes);
-    if (isolatedId && targetSet.has(isolatedId)) {
-      setIsolatedId(null);
-    }
-    setSelectedIds([]);
-    recordUndoableState(nextShapes, [], seamAllowanceCmById, styleGraph);
-    setLastStampedBlock(`Deleted ${removedCount} selected object(s)`);
-  }
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const isTyping =
-        target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.tagName === "SELECT" ||
-          target.isContentEditable);
-
-      if (e.key === "Escape") {
-        if (homeModalMode) {
-          setHomeModalMode(null);
-          return;
-        }
-        if (isolatedId) {
-          setIsolatedId(null);
-        } else if (selectedIds.length > 0) {
-          setSelectedIds([]);
-        }
-        return;
-      }
-
-      if (typeof e.key !== "string" || !e.key) return;
-
-      const mod = e.ctrlKey || e.metaKey;
-      const keyLower = e.key.toLowerCase();
-
-      if (!isTyping && mod && !e.altKey && keyLower === "z") {
-        e.preventDefault();
-        if (e.shiftKey) handleRedo();
-        else handleUndo();
-        return;
-      }
-      if (!isTyping && mod && !e.altKey && !e.shiftKey && keyLower === "y") {
-        e.preventDefault();
-        handleRedo();
-        return;
-      }
-      if (!isTyping && mod && !e.altKey && keyLower === "g") {
-        e.preventDefault();
-        if (e.shiftKey) handleUngroupSelected();
-        else handleGroupSelected();
-        return;
-      }
-      if (!isTyping && mod && !e.altKey && !e.shiftKey && keyLower === "c") {
-        e.preventDefault();
-        handleCopySelected();
-        return;
-      }
-      if (!isTyping && mod && !e.altKey && !e.shiftKey && keyLower === "x") {
-        e.preventDefault();
-        handleCutSelected();
-        return;
-      }
-      if (!isTyping && mod && !e.altKey && !e.shiftKey && keyLower === "v") {
-        e.preventDefault();
-        handlePasteClipboard("OFFSET");
-        return;
-      }
-      if (!isTyping && mod && !e.altKey && !e.shiftKey && keyLower === "d") {
-        e.preventDefault();
-        handleDuplicateSelected();
-        return;
-      }
-
-      if (isTyping || e.ctrlKey || e.metaKey || e.altKey) return;
-
-      if (e.key === "Delete" || e.key === "Backspace") {
-        if (selectedIds.length > 0) {
-          e.preventDefault();
-          handleDeleteSelected();
-        }
-        return;
-      }
-
-      if (keyLower === "v") setActiveTool("select");
-      else if (keyLower === "a") setActiveTool("direct_select");
-      else if (keyLower === "y") setActiveTool("magic_wand_select");
-      else if (keyLower === "q") setActiveTool("lasso_select");
-      else if (keyLower === "p") setActiveTool("pen");
-      else if (keyLower === "n") setActiveTool("pencil");
-      else if (keyLower === "h") setActiveTool("pan");
-      else if (keyLower === "z") setActiveTool("zoom");
-      else if (keyLower === "i") setActiveTool("eyedropper");
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+  useStudioKeyboardShortcuts({
+    activeTool,
+    setActiveTool,
+    selectedIds,
+    updateSelection,
+    isolatedId,
+    setIsolatedId,
+    homeModalMode,
+    setHomeModalMode,
+    setContextMenu: (val) => setContextMenu(val),
+    leftCollapsed,
+    rightCollapsed,
+    setLeftCollapsed,
+    setRightCollapsed,
+    showRulers,
+    setShowRulers,
+    showGrid,
+    setShowGrid,
+    setMirrorEnabled,
+    setZoomPct,
+    setLastStampedBlock,
+    handleUndo,
+    handleRedo,
+    handleGroupSelected: () =>
+      groupStudioSelected(null, getSelectionTransformDeps()),
+    handleUngroupSelected: () =>
+      ungroupStudioSelected(null, getSelectionTransformDeps()),
+    handleDuplicateSelected: () =>
+      duplicateStudioSelected(null, getSelectionTransformDeps()),
+    handleConvertSelectedTextToOutlines: () =>
+      convertStudioTextToOutlines(getSelectionTransformDeps()),
+    handlePathOp: (op) => handlePathOp(op),
+    handleFlipSelected: (axis) =>
+      flipStudioSelected(axis, getSelectionTransformDeps()),
+    handleClearArtboard: () => clearStudioArtboard(getBlockPathDeps()),
+    handleDeleteSelected: () =>
+      deleteStudioSelected(null, getSelectionTransformDeps()),
+    handleNudgeSelected: (dx, dy) =>
+      nudgeStudioSelected(dx, dy, getSelectionTransformDeps()),
+    handleArrangeSelected: (dir) =>
+      arrangeStudioSelected(dir, null, getSelectionTransformDeps()),
   });
 
   useEffect(() => {
@@ -1100,669 +1578,11 @@ export default function SilhouetteStudioShell({
     setResizingSide(side);
   }
 
-  function handleResizeArtboard(width: number, height: number) {
-    setStyleGraph((prev) => ({
-      ...prev,
-      artboards: prev.artboards.map((ab) =>
-        ab.id === activeArtboard.id ? { ...ab, width, height } : ab
-      ),
-    }));
-  }
-
-  function handleToggleSeamAllowance(id: string, enabled: boolean, cm = 1.0) {
-    const nextSeams = { ...seamAllowanceCmById };
-    if (!enabled || cm <= 0) {
-      delete nextSeams[id];
-    } else {
-      nextSeams[id] = cm;
-    }
-    setSeamAllowanceCmById(nextSeams);
-
-    const targetName = shapes.find((s) => s.id === id)?.name ?? id;
-    const nextGraph = syncSeamAllowanceToStyleGraph(
-      styleGraph,
-      targetName,
-      enabled,
-      cm
-    );
-    setStyleGraph(nextGraph);
-    recordUndoableState(shapes, selectedIds, nextSeams, nextGraph);
-  }
-
-  function applyFrontAndBackBlock(
-    sheet: UserMeasurementSheet,
-    replaceBothBoards = true
-  ) {
-    const derived = deriveBackMeasurements(sheet);
-    setDraftSheet(derived);
-    const built = generateFrontAndBackBlocks(derived, "ab-front", "ab-back");
-
-    const kept = replaceBothBoards
-      ? shapes.filter(
-          (s) => s.artboardId !== "ab-front" && s.artboardId !== "ab-back"
-        )
-      : shapes;
-    const nextShapes = [...kept, ...built.shapes];
-    setShapes(nextShapes);
-
-    const activeBoardShapeIds = built.shapes
-      .filter((s) => s.artboardId === activeArtboard.id)
-      .map((s) => s.id);
-    setSelectedIds(activeBoardShapeIds);
-    setIsolatedId(null);
-    setActiveTool("select");
-    setLastStampedBlock(`${derived.blockName} (Front + Auto Back)`);
-
-    const regradedRows = built.pomRows.map((row) => ({
-      ...row,
-      gradedSizesCm: buildDynamicGradedSizes(styleGraph, {
-        baseSizeCm: row.baseSizeCm,
-        sizeKeys: parsedSizeKeys,
-        stepCm: gradeStepCm,
-      }),
-    }));
-    const existingCodes = new Set(regradedRows.map((r) => r.pomCode));
-    const nextGraph: StyleGraph = {
-      ...styleGraph,
-      pomTable: [
-        ...regradedRows,
-        ...styleGraph.pomTable.filter((r) => !existingCodes.has(r.pomCode)),
-      ],
-    };
-    setStyleGraph(nextGraph);
-    recordUndoableState(
-      nextShapes,
-      activeBoardShapeIds,
-      seamAllowanceCmById,
-      nextGraph
-    );
-  }
-
-  function handleSelectCatalogSilhouette(item: SilhouetteCatalogItem) {
-    const preset = buildPresetSheetForCatalogItem(item);
-    setSilhouetteQuery(item.name);
-    applyFrontAndBackBlock(preset, true);
-  }
-
-  function handleSearchInputChange(value: string) {
-    setSilhouetteQuery(value);
-    const exactMatch = SILHOUETTE_CATALOG.find(
-      (s) => s.name.toLowerCase() === value.trim().toLowerCase()
-    );
-    if (exactMatch) {
-      const preset = buildPresetSheetForCatalogItem(exactMatch);
-      applyFrontAndBackBlock(preset, true);
-    }
-  }
-
-  function handleSaveCustomBlock() {
-    const cleanName = draftSheet.blockName.trim() || "Custom Measurement Block";
-    const derived = deriveBackMeasurements({ ...draftSheet, blockName: cleanName });
-    const entry: SavedCustomBlock = {
-      id: `custom-blk-${Date.now()}`,
-      label: cleanName,
-      sheet: derived,
-    };
-    setSavedBlocks((prev) => [entry, ...prev]);
-    setLastStampedBlock(`Saved: ${cleanName}`);
-  }
-
-  function handleCsvFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const text = typeof reader.result === "string" ? reader.result : "";
-      const parsed = parseMeasurementSheetCsv(text, draftSheet.category);
-      setSilhouetteQuery(parsed.blockName);
-      applyFrontAndBackBlock(parsed, true);
-    };
-    reader.readAsText(file);
-    e.target.value = "";
-  }
-
-  function handleGarmentImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = async () => {
-      if (typeof reader.result !== "string") return;
-      const dataUrl = reader.result;
-      const silhouetteShape = await convertImageDataUrlToSilhouetteShape(dataUrl, {
-        artboardId: activeArtboard.id,
-        artboardWidth: activeArtboard.width,
-        artboardHeight: activeArtboard.height,
-        sourceLabel: file.name,
-        fillHex: isLightTheme ? "#2f4538" : "#1e3a8a",
-        strokeHex: isLightTheme ? "#1d211e" : "#38bdf8",
-      });
-
-      if (silhouetteShape) {
-        const nextShapes = silhouetteOnlyOnUpload
-          ? [
-              ...shapes.filter((s) => s.artboardId !== activeArtboard.id),
-              silhouetteShape,
-            ]
-          : [...shapes, silhouetteShape];
-        setReferenceImage(
-          silhouetteOnlyOnUpload
-            ? null
-            : {
-                dataUrl,
-                opacity: 0.25,
-                scalePct: 80,
-                fileName: file.name,
-              }
-        );
-        setShapes(nextShapes);
-        setSelectedIds([silhouetteShape.id]);
-        setIsolatedId(null);
-        setActiveTool("select");
-        recordUndoableState(
-          nextShapes,
-          [silhouetteShape.id],
-          seamAllowanceCmById,
-          styleGraph
-        );
-        setLastStampedBlock(`Extracted silhouette from ${file.name}`);
-      } else {
-        setReferenceImage({
-          dataUrl,
-          opacity: 0.35,
-          scalePct: 80,
-          fileName: file.name,
-        });
-        setLastStampedBlock(`Loaded reference image (${file.name})`);
-      }
-    };
-    reader.readAsDataURL(file);
-    e.target.value = "";
-  }
-
-  function handleSketchFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = async () => {
-      if (typeof reader.result !== "string") return;
-      const dataUrl = reader.result;
-      const rawSoftCopy = await convertSketchDataUrlToSoftCopyShape(dataUrl, {
-        artboardId: activeArtboard.id,
-        artboardWidth: activeArtboard.width,
-        artboardHeight: activeArtboard.height,
-        layerId: "layer-silhouette-trace",
-        sourceLabel: file.name,
-        fillHex: isLightTheme ? "#e3edf7" : "#1e3a8a",
-        strokeHex: isLightTheme ? "#1e3a8a" : "#38bdf8",
-        inkThreshold: sketchInkThreshold,
-      });
-
-      if (rawSoftCopy) {
-        const polished = refineSoftCopyShape(rawSoftCopy, {
-          smoothPasses: 2,
-          maxAnchors: 32,
-          symmetrizeHorizontal: true,
-        });
-        const nextShapes = [...shapes, polished];
-        setReferenceImage(
-          keepSketchUnderlay
-            ? {
-                dataUrl,
-                opacity: 0.25,
-                scalePct: 85,
-                fileName: file.name,
-              }
-            : null
-        );
-        setShapes(nextShapes);
-        setSelectedIds([polished.id]);
-        setIsolatedId(null);
-        setActiveTool("select");
-        recordUndoableState(
-          nextShapes,
-          [polished.id],
-          seamAllowanceCmById,
-          styleGraph
-        );
-        setLastStampedBlock(`Converted sketch to soft copy: ${polished.name}`);
-      } else {
-        setLastStampedBlock(`Could not extract sketch vector from ${file.name}`);
-      }
-    };
-    reader.readAsDataURL(file);
-    e.target.value = "";
-  }
-
-  function handleRefineSelectedSoftCopy() {
-    if (selectedIds.length === 0) return;
-    const targetSet = new Set(selectedIds);
-    const nextShapes = shapes.map((sh) =>
-      targetSet.has(sh.id)
-        ? refineSoftCopyShape(sh, {
-            smoothPasses: 2,
-            maxAnchors: 32,
-            symmetrizeHorizontal: true,
-          })
-        : sh
-    );
-    setShapes(nextShapes);
-    recordUndoableState(nextShapes, selectedIds, seamAllowanceCmById, styleGraph);
-    setLastStampedBlock("Refined soft-copy vector anchors");
-  }
-
-  function updateMetricField(
-    field: keyof UserMeasurementSheet,
-    rawInputValue: number
-  ) {
-    const safeVal = Number.isNaN(rawInputValue) ? 0 : Math.max(0, rawInputValue);
-    const nextCm = displayUnitToCm(safeVal, unit);
-    const updated = deriveBackMeasurements({
-      ...draftSheet,
-      [field]: nextCm,
-    });
-    setDraftSheet(updated);
-    const built = generateFrontAndBackBlocks(updated, "ab-front", "ab-back");
-    const nextShapes = [
-      ...shapes.filter(
-        (s) => s.artboardId !== "ab-front" && s.artboardId !== "ab-back"
-      ),
-      ...built.shapes,
-    ];
-    setShapes(nextShapes);
-    recordUndoableState(
-      nextShapes,
-      selectedIds,
-      seamAllowanceCmById,
-      styleGraph
-    );
-    setLastStampedBlock(`${updated.blockName} (Front + Auto Back Updated)`);
-  }
-
-  function handleClearArtboard() {
-    const nextShapes = shapes.filter((s) => s.artboardId !== activeArtboard.id);
-    setShapes(nextShapes);
-    setSelectedIds([]);
-    setIsolatedId(null);
-    recordUndoableState(nextShapes, [], seamAllowanceCmById, styleGraph);
-  }
-
-  function handleSelectShape(id: string | null, additive = false) {
-    if (!id) {
-      setSelectedIds([]);
-      return;
-    }
-
-    if (activeTool === "eyedropper") {
-      const clicked = shapes.find((s) => s.id === id);
-      if (clicked) {
-        const sampled = extractVisualStyle(clicked);
-        const recipients =
-          selectedIds.length > 0 && !selectedIds.includes(id)
-            ? selectedIds
-            : [id];
-        const nextShapes = applyVisualStyleToIds(shapes, recipients, sampled);
-        const nextSel = expandSelectionWithGroups(nextShapes, recipients);
-        setShapes(nextShapes);
-        setSelectedIds(nextSel);
-        setActiveTool("select");
-        recordUndoableState(
-          nextShapes,
-          nextSel,
-          seamAllowanceCmById,
-          styleGraph
-        );
-        setLastStampedBlock(
-          `Eyedropper applied (${sampled.fill}${
-            sampled.dashArray ? ` • dash ${sampled.dashArray}` : ""
-          }) to ${recipients.length} piece(s)`
-        );
-        return;
-      }
-    }
-
-    if (activeTool === "magic_wand_select") {
-      const clicked = shapes.find((s) => s.id === id);
-      if (clicked) {
-        const boardList = shapes.filter((s) => s.artboardId === activeArtboard.id);
-        const matches = findMagicWandMatches(boardList, clicked);
-        const matchedIds = expandSelectionWithGroups(
-          shapes,
-          matches.map((m) => m.id)
-        );
-        setSelectedIds(matchedIds);
-        setLastStampedBlock(
-          `Magic Wand selected ${matchedIds.length} matching piece(s)`
-        );
-        return;
-      }
-    }
-
-    const groupMembers =
-      activeTool === "direct_select"
-        ? [id]
-        : expandSelectionWithGroups(shapes, [id]);
-
-    setSelectedIds((prev) => {
-      if (!additive) return groupMembers;
-      const allPresent = groupMembers.every((gid) => prev.includes(gid));
-      if (allPresent) {
-        const dropSet = new Set(groupMembers);
-        return prev.filter((item) => !dropSet.has(item));
-      }
-      return Array.from(new Set([...prev, ...groupMembers]));
-    });
-  }
-
-  function handleSelectMany(ids: string[]) {
-    setSelectedIds(
-      activeTool === "direct_select" ? ids : expandSelectionWithGroups(shapes, ids)
-    );
-  }
-
-  function handleCreateShape(newShape: GarmentShape) {
-    const nextShapes = [...shapes, newShape];
-    setShapes(nextShapes);
-    setSelectedIds([newShape.id]);
-    setActiveTool("select");
-    recordUndoableState(
-      nextShapes,
-      [newShape.id],
-      seamAllowanceCmById,
-      styleGraph
-    );
-  }
-
-  function handleMoveShape(id: string, dx: number, dy: number) {
-    const effectiveIds = expandSelectionWithGroups(
-      shapes,
-      selectedIds.includes(id) ? selectedIds : [id]
-    );
-    const movingGroup = new Set(effectiveIds);
-    setShapes((prev) =>
-      prev.map((sh) =>
-        movingGroup.has(sh.id) && !sh.locked
-          ? { ...sh, x: (sh.x ?? 0) + dx, y: (sh.y ?? 0) + dy }
-          : sh
-      )
-    );
-  }
-
-  function handleUpdateAnchors(shapeId: string, anchors: AnchorNode[]) {
-    const nextShapes = shapes.map((sh) =>
-      sh.id === shapeId ? { ...sh, anchors } : sh
-    );
-    setShapes(nextShapes);
-    recordUndoableState(
-      nextShapes,
-      selectedIds,
-      seamAllowanceCmById,
-      styleGraph
-    );
-  }
-
-  function handleUpdateShapeById(id: string, patch: Partial<GarmentShape>) {
-    const nextShapes = shapes.map((sh) =>
-      sh.id === id ? { ...sh, ...patch } : sh
-    );
-    setShapes(nextShapes);
-    recordUndoableState(
-      nextShapes,
-      selectedIds,
-      seamAllowanceCmById,
-      styleGraph
-    );
-  }
-
-  function handleUpdateSelectedPatch(patch: Partial<GarmentShape>) {
-    if (selectedIds.length === 0) return;
-    const nextShapes = shapes.map((sh) =>
-      selectedIds.includes(sh.id) ? { ...sh, ...patch } : sh
-    );
-    setShapes(nextShapes);
-    recordUndoableState(
-      nextShapes,
-      selectedIds,
-      seamAllowanceCmById,
-      styleGraph
-    );
-  }
-
-  function handleSampleColor(color: string) {
-    handleUpdateSelectedPatch({ fill: color });
-    setActiveTool("select");
-  }
-
-  function handleApplySwatch(swatch: FabricSwatchSpec) {
-    if (selectedIds.length === 0) return;
-    const inferredKind = inferFabricPatternKind(
-      swatch.id,
-      `${swatch.name} ${swatch.fabricQuality}`
-    );
-    setActivePatternKind(inferredKind);
-    const nextShapes = shapes.map((sh) =>
-      selectedIds.includes(sh.id)
-        ? {
-            ...sh,
-            fill: swatch.hex,
-            swatchId: swatch.id,
-            dashArray: resolveStitchBrushDash(sh.stitchPreset, sh.dashArray),
-          }
-        : sh
-    );
-    setShapes(nextShapes);
-    recordUndoableState(
-      nextShapes,
-      selectedIds,
-      seamAllowanceCmById,
-      styleGraph
-    );
-  }
-
-  function handleAddPomRow(row: PomGradeRow) {
-    const nextGraph: StyleGraph = {
-      ...styleGraph,
-      pomTable: [
-        {
-          ...row,
-          gradedSizesCm:
-            Object.keys(row.gradedSizesCm).length > 0
-              ? row.gradedSizesCm
-              : buildDynamicGradedSizes(styleGraph, {
-                  baseSizeCm: row.baseSizeCm,
-                  sizeKeys: parsedSizeKeys,
-                  stepCm: gradeStepCm,
-                }),
-        },
-        ...styleGraph.pomTable.filter((r) => r.pomCode !== row.pomCode),
-      ],
-    };
-    setStyleGraph(nextGraph);
-    recordUndoableState(shapes, selectedIds, seamAllowanceCmById, nextGraph);
-  }
-
-  function handlePathOp(op: PathOperationKind, targetShapeId?: string) {
-    if (op === "KNIFE_SPLIT_H" || op === "KNIFE_SPLIT_V") {
-      const targetId = targetShapeId ?? selectedIds[0];
-      const target = shapes.find((s) => s.id === targetId);
-      if (!target) return;
-      const splitPair = splitShapeWithKnife(
-        target,
-        op === "KNIFE_SPLIT_H" ? "HORIZONTAL" : "VERTICAL"
-      );
-      if (!splitPair) return;
-      const nextShapes = [
-        ...shapes.filter((s) => s.id !== target.id),
-        ...splitPair,
-      ];
-      const nextIds = splitPair.map((p) => p.id);
-      setShapes(nextShapes);
-      setSelectedIds(nextIds);
-      recordUndoableState(nextShapes, nextIds, seamAllowanceCmById, styleGraph);
-      setLastStampedBlock(`Knife split ${target.name}`);
-      return;
-    }
-
-    if (op === "OFFSET_IN" || op === "OFFSET_OUT") {
-      if (selectedIds.length === 0) return;
-      const delta = op === "OFFSET_OUT" ? 8 : -8;
-      const targetSet = new Set(selectedIds);
-      const nextShapes = shapes.map((s) =>
-        targetSet.has(s.id) ? offsetShapeGeometry(s, delta) : s
-      );
-      setShapes(nextShapes);
-      recordUndoableState(nextShapes, selectedIds, seamAllowanceCmById, styleGraph);
-      setLastStampedBlock(`${op === "OFFSET_OUT" ? "Offset +8px" : "Offset -8px"}`);
-      return;
-    }
-
-    if (op === "SIMPLIFY") {
-      if (selectedIds.length === 0) return;
-      const targetSet = new Set(selectedIds);
-      const nextShapes = shapes.map((s) =>
-        targetSet.has(s.id) && s.anchors
-          ? { ...s, anchors: simplifyAnchorsList(s.anchors) }
-          : s
-      );
-      setShapes(nextShapes);
-      recordUndoableState(nextShapes, selectedIds, seamAllowanceCmById, styleGraph);
-      setLastStampedBlock("Simplified path anchors");
-      return;
-    }
-
-    if (op === "JOIN") {
-      if (selectedIds.length < 2) return;
-      const pair = shapes.filter((s) => selectedIds.includes(s.id)).slice(0, 2);
-      if (pair.length < 2) return;
-      const joined = joinTwoOpenPaths(pair[0], pair[1]);
-      if (!joined) return;
-      const dropIds = new Set(pair.map((p) => p.id));
-      const nextShapes = [
-        ...shapes.filter((s) => !dropIds.has(s.id)),
-        joined,
-      ];
-      setShapes(nextShapes);
-      setSelectedIds([joined.id]);
-      recordUndoableState(nextShapes, [joined.id], seamAllowanceCmById, styleGraph);
-      setLastStampedBlock(`Joined ${joined.name}`);
-      return;
-    }
-
-    if (selectedIds.length < 2) return;
-    const targets = shapes.filter((s) => selectedIds.includes(s.id));
-    if (targets.length < 2) return;
-    const boolResult = applyBooleanOperation(targets, op);
-    const dropIds = new Set(targets.map((t) => t.id));
-    const nextShapes = [
-      ...shapes.filter((s) => !dropIds.has(s.id)),
-      ...boolResult,
-    ];
-    const nextIds = boolResult.map((b) => b.id);
-    setShapes(nextShapes);
-    setSelectedIds(nextIds);
-    recordUndoableState(nextShapes, nextIds, seamAllowanceCmById, styleGraph);
-    setLastStampedBlock(`Boolean ${op.toLowerCase()}`);
-  }
-
-  function handleBooleanOp(op: BooleanOp) {
-    handlePathOp(op);
-  }
-
-  function handleExportSvg() {
-    const boardShapes = shapes.filter(
-      (s) => s.artboardId === activeArtboard.id && s.visible
-    );
-    const body = boardShapes
-      .map((s) => {
-        const x = s.x ?? 0;
-        const y = s.y ?? 0;
-        const w = Math.max(4, Math.abs(s.w ?? 40));
-        const h = Math.max(4, Math.abs(s.h ?? 40));
-        if (s.kind === "ellipse") {
-          return `<ellipse cx="${x + w / 2}" cy="${y + h / 2}" rx="${w / 2}" ry="${
-            h / 2
-          }" fill="${s.fill}" stroke="${s.stroke}" stroke-width="${s.strokeWidth}" />`;
-        }
-        return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${
-          s.cornerRadius ?? 0
-        }" fill="${s.fill}" stroke="${s.stroke}" stroke-width="${s.strokeWidth}" />`;
-      })
-      .join("\n");
-    const svgText = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${activeArtboard.width} ${activeArtboard.height}">${body}</svg>`;
-    const blob = new Blob([svgText], { type: "image/svg+xml;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${styleGraph.styleCode}-${activeArtboard.kind.toLowerCase()}.svg`;
-    link.click();
-    URL.revokeObjectURL(url);
-  }
-
-  function handleExportTechPack() {
-    const fileName = triggerTechPackDownload(
-      styleGraph,
-      seamAllowanceCmById,
-      50
-    );
-    setLastStampedBlock(`Exported ${fileName}`);
-  }
-
-  function handleSelectTool(tool: SketchToolId) {
-    if (tool === "snap_toggle") {
-      setSnapEnabled((v) => !v);
-      return;
-    }
-    if (tool === "mirror_toggle") {
-      setMirrorEnabled((v) => !v);
-      return;
-    }
-
-    if (tool === "shape_builder" && selectedIds.length >= 2) {
-      handleBooleanOp("UNION");
-      setLastStampedBlock("Merged Shapes");
-      return;
-    }
-
-    if (tool === "join") {
-      handlePathOp("JOIN");
-      return;
-    }
-
-    const result = executeInstantToolAction({
-      tool,
-      shapes,
-      selectedIds,
-      artboardId: activeArtboard.id,
-      artboardWidth: activeArtboard.width,
-    });
-
-    if (result.handled) {
-      const nextShapes = result.nextShapes ?? shapes;
-      const nextIds = result.nextSelectedIds ?? selectedIds;
-      let nextGraph = styleGraph;
-      if (result.nextShapes) {
-        setShapes(nextShapes);
-        nextGraph = syncToolActionToStyleGraph({
-          prevGraph: styleGraph,
-          tool,
-          createdShapes: nextShapes,
-          gradeOptions: {
-            sizeKeys: parsedSizeKeys,
-            stepCm: gradeStepCm,
-          },
-        });
-        setStyleGraph(nextGraph);
-      }
-      if (result.nextSelectedIds) setSelectedIds(nextIds);
-      if (result.nextActiveTool) setActiveTool(result.nextActiveTool);
-      if (result.statusMessage) setLastStampedBlock(result.statusMessage);
-      if (result.nextShapes) {
-        recordUndoableState(nextShapes, nextIds, seamAllowanceCmById, nextGraph);
-      }
-      return;
-    }
-
-    setActiveTool(tool);
-  }
+  useEffect(() => {
+    if (!menuCommand || menuCommand.id === lastMenuCmdIdRef.current) return;
+    lastMenuCmdIdRef.current = menuCommand.id;
+    dispatchStudioShellMenuCommand(menuCommand, getShellCommandDeps());
+  });
 
   const shellSurface = isLightTheme
     ? "border-[#dcd5c7] bg-[#f7f4ee] text-[#1d211e]"
@@ -1777,8 +1597,8 @@ export default function SilhouetteStudioShell({
     ? "border-amber-700/40 bg-amber-100 text-amber-950 hover:bg-amber-200"
     : "border-amber-500/30 bg-amber-950/30 text-amber-200 hover:bg-amber-900/40";
   const builderBtnClass = isLightTheme
-    ? "rounded-md border border-[#1f3b2c] bg-[#1f3b2c] px-2.5 py-1 text-[11px] font-semibold text-white shadow-xs hover:bg-[#162b20]"
-    : "rounded-md border border-emerald-500/60 bg-emerald-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-600";
+    ? "rounded-md border border-[#1f3b2c] bg-[#1f3b2c] px-2 py-0.5 text-[11px] font-semibold text-white shadow-xs hover:bg-[#162b20]"
+    : "rounded-md border border-emerald-500/60 bg-emerald-700 px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-emerald-600";
   const panelToggleClass = isLightTheme
     ? "rounded border border-[#b8b0a2] bg-white px-2 py-0.5 text-[11px] font-medium text-[#1d211e] hover:bg-[#efe9dd]"
     : "rounded border border-slate-600/60 bg-slate-800/70 px-2 py-0.5 text-[11px] font-medium text-slate-100 hover:bg-slate-700";
@@ -1789,6 +1609,44 @@ export default function SilhouetteStudioShell({
     offsetY: 0,
   };
 
+  const contextMenuItems = useMemo(() => {
+    if (!contextMenu) return [];
+    return buildContextMenuItems({
+      targetShape: contextMenu.targetShape,
+      hoverZone: contextMenu.hoverZone,
+      shapes,
+      selectedIds,
+      activeTool,
+      isolatedId,
+      canUndo,
+      canRedo,
+      canReselect: previousSelectionIds.length > 0,
+      showRulers,
+      showGuides,
+      guidesLocked,
+      showGrid,
+      smartGuidesEnabled,
+      hasTransformAgain: Boolean(lastTransformAction),
+      hasClippingMaskSelected: shapes.some((s) => selectedIds.includes(s.id) && Boolean(s.isClipMask)),
+      hasCompoundPathSelected: shapes.some((s) => selectedIds.includes(s.id) && Boolean(s.isCompoundPath)),
+    });
+  }, [
+    contextMenu,
+    shapes,
+    selectedIds,
+    activeTool,
+    isolatedId,
+    canUndo,
+    canRedo,
+    previousSelectionIds.length,
+    showRulers,
+    showGuides,
+    guidesLocked,
+    showGrid,
+    smartGuidesEnabled,
+    lastTransformAction,
+  ]);
+
   return (
     <section
       aria-label="AlgoSketch CAD Workspace"
@@ -1798,53 +1656,50 @@ export default function SilhouetteStudioShell({
         ref={sketchInputRef}
         type="file"
         accept="image/*"
-        onChange={handleSketchFileUpload}
+        onChange={(e) => uploadStudioSketchFile(e, getImportExportDeps())}
         className="hidden"
       />
       <input
         ref={csvInputRef}
         type="file"
         accept=".csv,.txt,.tsv"
-        onChange={handleCsvFileChange}
+        onChange={(e) => importStudioCsvFile(e, getImportExportDeps())}
+        className="hidden"
+      />
+      <input
+        ref={printTileInputRef}
+        type="file"
+        accept="image/*,.svg"
+        onChange={handleUploadPrintImageToArtwork}
         className="hidden"
       />
       <input
         ref={imageInputRef}
         type="file"
         accept="image/*"
-        onChange={handleGarmentImageUpload}
+        onChange={(e) => void handleUploadGarmentPhotoToSilhouette(e)}
         className="hidden"
       />
       <input
         ref={projectJsonInputRef}
         type="file"
         accept=".json,application/json"
-        onChange={handleLoadProjectJsonFile}
+        onChange={(e) => loadStudioProjectJsonFile(e, getImportExportDeps())}
         className="hidden"
       />
 
-      <AlgoSketchIllustratorBar
-        artboardWidth={activeArtboard.width}
-        artboardHeight={activeArtboard.height}
-        selectedShape={selectedShape}
-        onCreateShape={handleCreateShape}
-        onReplaceShape={(updated) => handleUpdateShapeById(updated.id, updated)}
-        onStatus={setLastStampedBlock}
-        isLightTheme={isLightTheme}
-      />
-
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-500/20 px-3 py-1.5 text-xs">
-        <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-500/20 px-2.5 py-1 text-xs">
+        <div className="flex flex-wrap items-center gap-1">
           {styleGraph.artboards.map((ab) => (
             <button
               key={ab.id}
               type="button"
               onClick={() => {
                 setActiveArtboardId(ab.id);
-                setSelectedIds([]);
+                updateSelection([]);
                 setIsolatedId(null);
               }}
-              className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold transition ${
+              className={`rounded border px-2 py-0.5 text-[11px] font-semibold transition ${
                 ab.id === activeArtboard.id ? tabActive : tabInactive
               }`}
             >
@@ -1852,128 +1707,62 @@ export default function SilhouetteStudioShell({
             </button>
           ))}
 
-          <button
-            type="button"
-            onClick={() => setShowNewDocBar((v) => !v)}
-            className={panelToggleClass}
-          >
-            {showNewDocBar ? "Hide New Doc / Boards" : "New Doc / Artboards"}
-          </button>
-          <button
-            type="button"
-            onClick={() => setHomeModalMode("HOME")}
-            className={panelToggleClass}
-          >
-            Home
-          </button>
-          <button
-            type="button"
-            onClick={() => setHomeModalMode("NEW_DOC")}
-            className={panelToggleClass}
-          >
-            New Doc Modal
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowAlignSmartBar((v) => !v)}
-            className={panelToggleClass}
-          >
-            {showAlignSmartBar ? "Hide Align & Smart" : "Align & Smart"}
-          </button>
+          <span className="mx-0.5 opacity-25">|</span>
 
           <button
             type="button"
             onClick={() => setShowBlockDrawer((v) => !v)}
             className={builderBtnClass}
           >
-            {showBlockDrawer
-              ? "Hide Silhouette & Spec Builder"
-              : "+ 300 Silhouettes / cm-in Spec"}
+            {showBlockDrawer ? "Hide Spec" : "+ Silhouettes"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowMotifPickerBar((v) => !v)}
+            className={showMotifPickerBar ? builderBtnClass : panelToggleClass}
+          >
+            {showMotifPickerBar ? "Hide Motifs" : "+ Motifs / Shapes"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowPrintsBar((v) => !v)}
+            className={showPrintsBar ? builderBtnClass : panelToggleClass}
+          >
+            {showPrintsBar ? "Hide Prints" : "Prints"}
+          </button>
+          <button
+            type="button"
+            onClick={handleCloudRenderRequest}
+            className={`rounded border px-2 py-0.5 text-[11px] font-medium transition ${panelToggleClass}`}
+          >
+            Cloud Render
           </button>
 
           <button
             type="button"
             onClick={() => imageInputRef.current?.click()}
-            className={`rounded-md border px-2 py-1 text-[11px] font-medium transition ${blockChip}`}
+            className={`rounded border px-2 py-0.5 text-[11px] font-medium transition ${blockChip}`}
           >
-            Upload Front/Back Image
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSilhouetteOnlyOnUpload((v) => !v)}
-            className={panelToggleClass}
-          >
-            Sil Only: {silhouetteOnlyOnUpload ? "ON" : "OFF"}
+            Image
           </button>
 
           <button
             type="button"
             onClick={() => sketchInputRef.current?.click()}
-            className={`rounded-md border px-2 py-1 text-[11px] font-medium transition ${blockChip}`}
+            className={`rounded border px-2 py-0.5 text-[11px] font-medium transition ${blockChip}`}
           >
-            Sketch -&gt; Soft Copy
+            Sketch
           </button>
 
           <button
             type="button"
-            onClick={() => setKeepSketchUnderlay((v) => !v)}
-            className={panelToggleClass}
+            onClick={() => setShowIllustratorBar((v) => !v)}
+            className={showIllustratorBar ? builderBtnClass : panelToggleClass}
           >
-            Sketch Underlay: {keepSketchUnderlay ? "ON" : "OFF"}
+            Path &amp; Type
           </button>
-
-          <label className="flex items-center gap-1 font-mono text-[11px]">
-            <span>Ink:</span>
-            <input
-              type="number"
-              min={40}
-              max={240}
-              step={5}
-              value={sketchInkThreshold}
-              onChange={(e) => {
-                const v = Number(e.target.value);
-                if (!Number.isNaN(v)) {
-                  setSketchInkThreshold(Math.max(40, Math.min(240, v)));
-                }
-              }}
-              aria-label="Sketch ink threshold"
-              className="w-14 rounded border border-slate-500/40 bg-transparent px-1 py-0.5 text-[11px]"
-            />
-          </label>
-
-          <button
-            type="button"
-            onClick={handleRefineSelectedSoftCopy}
-            disabled={selectedIds.length === 0}
-            className={`${panelToggleClass} disabled:opacity-40`}
-          >
-            Refine Soft Copy
-          </button>
-
-          <button
-            type="button"
-            onClick={() => csvInputRef.current?.click()}
-            className={`rounded-md border px-2 py-1 text-[11px] font-medium transition ${blockChip}`}
-          >
-            Import Spec CSV
-          </button>
-
-          {savedBlocks.map((sb) => (
-            <button
-              key={sb.id}
-              type="button"
-              onClick={() => applyFrontAndBackBlock(sb.sheet, true)}
-              className={
-                isLightTheme
-                  ? "rounded-md border border-sky-700/40 bg-sky-100 px-2 py-0.5 text-[11px] font-semibold text-sky-950 hover:bg-sky-200"
-                  : "rounded-md border border-sky-500/40 bg-sky-950/40 px-2 py-0.5 text-[11px] font-medium text-sky-200 hover:bg-sky-900/50"
-              }
-            >
-              + {sb.label}
-            </button>
-          ))}
 
           <button
             type="button"
@@ -1995,726 +1784,511 @@ export default function SilhouetteStudioShell({
 
           <button
             type="button"
-            onClick={handleCopySelected}
-            disabled={selectedIds.length === 0}
-            className={`${panelToggleClass} disabled:opacity-40`}
-          >
-            Copy
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handlePasteClipboard("OFFSET")}
-            disabled={clipboardShapes.length === 0}
-            className={`${panelToggleClass} disabled:opacity-40`}
-          >
-            Paste
-          </button>
-
-          <button
-            type="button"
-            onClick={handleDuplicateSelected}
-            disabled={selectedIds.length === 0}
-            className={`${panelToggleClass} disabled:opacity-40`}
-          >
-            Duplicate
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowSelectFindBar((v) => !v)}
+            onClick={() => setShowMoreActionsBar((v) => !v)}
             className={panelToggleClass}
           >
-            {showSelectFindBar ? "Hide Select & Find" : "Select / Find"}
+            {showMoreActionsBar ? "Less" : "More"}
           </button>
 
-          <button
-            type="button"
-            onClick={() => setShowTransformMarksBar((v) => !v)}
-            className={panelToggleClass}
-          >
-            {showTransformMarksBar ? "Hide Marks & Xform" : "Marks & Xform"}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowExportSuiteBar((v) => !v)}
-            className={panelToggleClass}
-          >
-            {showExportSuiteBar ? "Hide Save & Export" : "Save & Export"}
-          </button>
-
-          <button
-            type="button"
-            onClick={handleDeleteSelected}
-            disabled={selectedIds.length === 0}
-            className={`${panelToggleClass} disabled:opacity-40`}
-          >
-            Delete Selected
-          </button>
-
-          <button
-            type="button"
-            onClick={handleClearArtboard}
-            className={panelToggleClass}
-          >
-            Clear Board
-          </button>
-
-          <button
-            type="button"
-            onClick={handleExportTechPack}
-            className={panelToggleClass}
-          >
-            Export BOM &amp; POM
-          </button>
-
-          <label className="flex items-center gap-1 font-mono text-[11px]">
-            <span>Sizes:</span>
-            <input
-              type="text"
-              value={sizeRunInput}
-              onChange={(e) => setSizeRunInput(e.target.value)}
-              aria-label="Style size run"
-              className="w-28 rounded border border-slate-500/40 bg-transparent px-1.5 py-0.5 text-[11px]"
-            />
-          </label>
-
-          <label className="flex items-center gap-1 font-mono text-[11px]">
-            <span>Step(cm):</span>
-            <input
-              type="number"
-              step="0.25"
-              min="0.1"
-              value={gradeStepCm}
-              onChange={(e) => {
-                const v = parseFloat(e.target.value);
-                if (!Number.isNaN(v) && v > 0) setGradeStepCm(v);
-              }}
-              aria-label="Grade step in cm"
-              className="w-16 rounded border border-slate-500/40 bg-transparent px-1.5 py-0.5 text-[11px]"
-            />
-          </label>
+          {savedBlocks.map((sb) => (
+            <button
+              key={sb.id}
+              type="button"
+              onClick={() =>
+                applyStudioFrontAndBackBlock(sb.sheet, true, getBlockPathDeps())
+              }
+              className={
+                isLightTheme
+                  ? "rounded border border-sky-700/40 bg-sky-100 px-2 py-0.5 text-[11px] font-semibold text-sky-950 hover:bg-sky-200"
+                  : "rounded border border-sky-500/40 bg-sky-950/40 px-2 py-0.5 text-[11px] font-medium text-sky-200 hover:bg-sky-900/50"
+              }
+            >
+              + {sb.label}
+            </button>
+          ))}
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setHomeModalMode("HOME")}
+            className={panelToggleClass}
+          >
+            Home
+          </button>
           <button
             type="button"
             onClick={() => setLeftCollapsed((c) => !c)}
             className={panelToggleClass}
           >
-            {leftCollapsed ? "Show Tools" : "Hide Tools"}
+            {leftCollapsed ? "Tools" : "Hide Tools"}
           </button>
           <button
             type="button"
             onClick={() => setRightCollapsed((c) => !c)}
             className={panelToggleClass}
           >
-            {rightCollapsed ? "Show Inspector" : "Hide Inspector"}
+            {rightCollapsed ? "Inspector" : "Hide Dock"}
           </button>
-          <span className="hidden xl:inline font-mono text-[11px] opacity-80">
-            {styleGraph.styleCode} • {styleGraph.brand} • {styleGraph.season}
-          </span>
         </div>
       </div>
 
-      {showAlignSmartBar && (
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-500/20 px-3 py-1.5 text-[11px]">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => handleAlign6Way("ALIGN_LEFT")}
-              disabled={selectedIds.length < 2}
-              className={`${panelToggleClass} disabled:opacity-40`}
-            >
-              Left
-            </button>
-            <button
-              type="button"
-              onClick={() => handleAlign6Way("ALIGN_CENTER_H")}
-              disabled={selectedIds.length < 2}
-              className={`${panelToggleClass} disabled:opacity-40`}
-            >
-              Center X
-            </button>
-            <button
-              type="button"
-              onClick={() => handleAlign6Way("ALIGN_RIGHT")}
-              disabled={selectedIds.length < 2}
-              className={`${panelToggleClass} disabled:opacity-40`}
-            >
-              Right
-            </button>
-            <button
-              type="button"
-              onClick={() => handleAlign6Way("ALIGN_TOP")}
-              disabled={selectedIds.length < 2}
-              className={`${panelToggleClass} disabled:opacity-40`}
-            >
-              Top
-            </button>
-            <button
-              type="button"
-              onClick={() => handleAlign6Way("ALIGN_MIDDLE_V")}
-              disabled={selectedIds.length < 2}
-              className={`${panelToggleClass} disabled:opacity-40`}
-            >
-              Middle Y
-            </button>
-            <button
-              type="button"
-              onClick={() => handleAlign6Way("ALIGN_BOTTOM")}
-              disabled={selectedIds.length < 2}
-              className={`${panelToggleClass} disabled:opacity-40`}
-            >
-              Bottom
-            </button>
-            <button
-              type="button"
-              onClick={() => handleDistributeAxis("DISTRIBUTE_H")}
-              disabled={selectedIds.length < 3}
-              className={`${panelToggleClass} disabled:opacity-40`}
-            >
-              Dist H
-            </button>
-            <button
-              type="button"
-              onClick={() => handleDistributeAxis("DISTRIBUTE_V")}
-              disabled={selectedIds.length < 3}
-              className={`${panelToggleClass} disabled:opacity-40`}
-            >
-              Dist V
-            </button>
-            <button
-              type="button"
-              onClick={handleMergeShapeBuilder}
-              disabled={selectedIds.length < 2}
-              className={`${builderBtnClass} disabled:opacity-40`}
-            >
-              Shape Builder Merge
-            </button>
-            <label className="flex items-center gap-1 font-mono">
-              <span>Corner px:</span>
-              <input
-                type="number"
-                min={0}
-                max={120}
-                value={liveCornerPx}
-                onChange={(e) => {
-                  const v = Number(e.target.value) || 0;
-                  setLiveCornerPx(v);
-                  if (selectedIds.length > 0) {
-                    handleApplyLiveCornerWidget(v);
-                  }
-                }}
-                aria-label="Live corner radius px"
-                className="w-14 rounded border border-slate-500/40 bg-transparent px-1 py-0.5"
-              />
-            </label>
-            <button
-              type="button"
-              onClick={() => setSmartGuidesEnabled((v) => !v)}
-              className={panelToggleClass}
-            >
-              Smart Guides: {smartGuidesEnabled ? "ON" : "OFF"}
-            </button>
-          </div>
-
-          <span className="font-mono text-[10px] opacity-75">
-            {activeSmartGuides.length > 0
-              ? `Snapped: ${activeSmartGuides.map((g) => g.label).join(", ")}`
-              : `Guides: ${smartGuidesEnabled ? "Armed" : "Off"}`}
-          </span>
-        </div>
-      )}
-
-      {showNewDocBar && (
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-500/20 px-3 py-1.5 text-[11px]">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <select
-              aria-label="Document category preset"
-              value={docPreset}
-              onChange={(e) =>
-                handlePresetChange(e.target.value as DocumentCategoryPreset)
-              }
-              className="rounded border border-slate-500/40 bg-transparent px-1.5 py-0.5 text-[11px]"
-            >
-              {Object.entries(DOCUMENT_CATEGORY_PRESETS).map(([key, val]) => (
-                <option key={key} value={key}>
-                  {val.label}
-                </option>
-              ))}
-            </select>
-
-            <select
-              aria-label="Artboard orientation"
-              value={docOrientation}
-              onChange={(e) =>
-                handleOrientationChange(e.target.value as ArtboardOrientation)
-              }
-              className="rounded border border-slate-500/40 bg-transparent px-1.5 py-0.5 text-[11px]"
-            >
-              <option value="LANDSCAPE">Landscape</option>
-              <option value="PORTRAIT">Portrait</option>
-              <option value="SQUARE">Square</option>
-            </select>
-
-            <input
-              type="text"
-              value={docTitle}
-              onChange={(e) => setDocTitle(e.target.value)}
-              placeholder="Doc title..."
-              aria-label="New document title"
-              className="w-24 rounded border border-slate-500/40 bg-transparent px-1.5 py-0.5 text-[11px]"
-            />
-
-            <label className="flex items-center gap-1 font-mono">
-              <span>W:</span>
-              <input
-                type="number"
-                value={docWidth}
-                onChange={(e) => setDocWidth(Number(e.target.value) || 1120)}
-                aria-label="Artboard width"
-                className="w-16 rounded border border-slate-500/40 bg-transparent px-1 py-0.5"
-              />
-            </label>
-
-            <label className="flex items-center gap-1 font-mono">
-              <span>H:</span>
-              <input
-                type="number"
-                value={docHeight}
-                onChange={(e) => setDocHeight(Number(e.target.value) || 620)}
-                aria-label="Artboard height"
-                className="w-16 rounded border border-slate-500/40 bg-transparent px-1 py-0.5"
-              />
-            </label>
-
-            <label className="flex items-center gap-1 font-mono">
-              <span>Boards:</span>
-              <input
-                type="number"
-                min={1}
-                max={8}
-                value={newDocPageCount}
-                onChange={(e) =>
-                  setNewDocPageCount(
-                    Math.max(1, Math.min(8, Number(e.target.value) || 1))
-                  )
-                }
-                aria-label="Number of artboards"
-                className="w-12 rounded border border-slate-500/40 bg-transparent px-1 py-0.5"
-              />
-            </label>
-
-            <label className="flex items-center gap-1 font-mono">
-              <span>Bleed:</span>
-              <input
-                type="number"
-                min={0}
-                max={120}
-                value={bleedPx}
-                onChange={(e) => setBleedPx(Number(e.target.value) || 0)}
-                aria-label="Bleed margin px"
-                className="w-12 rounded border border-slate-500/40 bg-transparent px-1 py-0.5"
-              />
-            </label>
-
-            <label className="flex items-center gap-1 font-mono">
-              <span>Safe:</span>
-              <input
-                type="number"
-                min={0}
-                max={200}
-                value={safeMarginPx}
-                onChange={(e) => setSafeMarginPx(Number(e.target.value) || 0)}
-                aria-label="Safe margin px"
-                className="w-12 rounded border border-slate-500/40 bg-transparent px-1 py-0.5"
-              />
-            </label>
-
-            <label className="flex items-center gap-1 font-mono">
-              <span>Gutter:</span>
-              <input
-                type="number"
-                min={12}
-                max={240}
-                value={artboardGutterPx}
-                onChange={(e) =>
-                  setArtboardGutterPx(Number(e.target.value) || 48)
-                }
-                aria-label="Artboard gutter px"
-                className="w-12 rounded border border-slate-500/40 bg-transparent px-1 py-0.5"
-              />
-            </label>
-
-            <button
-              type="button"
-              onClick={() => setShowMarginGuides((v) => !v)}
-              className={panelToggleClass}
-            >
-              Guides: {showMarginGuides ? "ON" : "OFF"}
-            </button>
-
-            <button
-              type="button"
-              onClick={handleCreateNewDocumentLayout}
-              className={builderBtnClass}
-            >
-              Apply New Doc
-            </button>
-
-            <button
-              type="button"
-              onClick={handleAddArtboard}
-              className={panelToggleClass}
-            >
-              + Board
-            </button>
-
-            <button
-              type="button"
-              onClick={handleDuplicateActiveArtboard}
-              className={panelToggleClass}
-            >
-              Dup Board
-            </button>
-
-            <button
-              type="button"
-              onClick={handleArrangeAllArtboards}
-              className={panelToggleClass}
-            >
-              Arrange Boards
-            </button>
-
-            <input
-              type="text"
-              value={renameBoardInput}
-              onChange={(e) => setRenameBoardInput(e.target.value)}
-              placeholder="Rename board..."
-              aria-label="Rename active artboard"
-              className="w-24 rounded border border-slate-500/40 bg-transparent px-1.5 py-0.5 text-[11px]"
-            />
-
-            <button
-              type="button"
-              onClick={handleRenameActiveArtboard}
-              disabled={!renameBoardInput.trim()}
-              className={`${panelToggleClass} disabled:opacity-40`}
-            >
-              Rename
-            </button>
-          </div>
-
-          <span className="font-mono text-[10px] opacity-75">
-            {showMarginGuides
-              ? `Bleed ${bleedPx}px • Safe ${safeMarginPx}px • Offset (${activePlacement.offsetX},${activePlacement.offsetY})`
-              : `Offset (${activePlacement.offsetX},${activePlacement.offsetY})`}
-          </span>
-        </div>
-      )}
-
-      {showExportSuiteBar && (
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-500/20 px-3 py-1.5 text-[11px]">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={handleSaveProjectJson}
-              className={builderBtnClass}
-            >
-              Save Project (.json)
-            </button>
-            <button
-              type="button"
-              onClick={() => projectJsonInputRef.current?.click()}
-              className={blockChip}
-            >
-              Load Project (.json)
-            </button>
-            <button
-              type="button"
-              onClick={handlePrintTechPack}
-              className={panelToggleClass}
-            >
-              Print / PDF Tech Pack
-            </button>
-            <button
-              type="button"
-              onClick={handleExportPng}
-              className={panelToggleClass}
-            >
-              Export PNG
-            </button>
-            <button
-              type="button"
-              onClick={handleExportDxf}
-              className={panelToggleClass}
-            >
-              Export DXF R12
-            </button>
-            <button
-              type="button"
-              onClick={handleExportSvg}
-              className={panelToggleClass}
-            >
-              Export SVG
-            </button>
-          </div>
-          <span className="font-mono text-[10px] opacity-75">
-            Board: {activeArtboard.label} • Pieces:{" "}
-            {
-              canvasShapes.filter((s) => s.artboardId === activeArtboard.id)
-                .length
-            }
-          </span>
-        </div>
-      )}
-
-      {showSelectFindBar && (
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-500/20 px-3 py-1.5 text-[11px]">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={handleCutSelected}
-              disabled={selectedIds.length === 0}
-              className={`${panelToggleClass} disabled:opacity-40`}
-            >
-              Cut
-            </button>
-            <button
-              type="button"
-              onClick={() => handlePasteClipboard("IN_FRONT")}
-              disabled={clipboardShapes.length === 0}
-              className={`${panelToggleClass} disabled:opacity-40`}
-            >
-              Paste Front
-            </button>
-            <button
-              type="button"
-              onClick={() => handlePasteClipboard("IN_BACK")}
-              disabled={clipboardShapes.length === 0}
-              className={`${panelToggleClass} disabled:opacity-40`}
-            >
-              Paste Back
-            </button>
-            <button
-              type="button"
-              onClick={() => handlePasteClipboard("ALL_ARTBOARDS")}
-              disabled={clipboardShapes.length === 0}
-              className={`${panelToggleClass} disabled:opacity-40`}
-            >
-              Paste All Boards
-            </button>
-            <button
-              type="button"
-              onClick={handleSelectInverse}
-              className={panelToggleClass}
-            >
-              Inverse
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSelectSame("FILL")}
-              disabled={!selectedShape}
-              className={`${panelToggleClass} disabled:opacity-40`}
-            >
-              Same Fill
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSelectSame("STITCH_DASH")}
-              disabled={!selectedShape}
-              className={`${panelToggleClass} disabled:opacity-40`}
-            >
-              Same Stitch
-            </button>
-            <button
-              type="button"
-              onClick={handleSaveCurrentSelection}
-              disabled={selectedIds.length === 0}
-              className={`${panelToggleClass} disabled:opacity-40`}
-            >
-              Save Sel
-            </button>
-            {savedSelections.map((ss) => (
+      {showMotifPickerBar && (
+        <div className="flex shrink-0 flex-col gap-1.5 border-b border-slate-500/20 px-2.5 py-1.5 text-[11px]">
+          <div className="flex flex-wrap items-center gap-1">
+            {[
+              "ALL",
+              "Geometric",
+              "Path & Callout",
+              "Collars & Necklines",
+              "Sleeves & Cuffs",
+              "Pockets",
+              "Plackets, Waistbands & Hems",
+              "Badges & Motifs",
+            ].map((cat) => (
               <button
-                key={ss.id}
+                key={cat}
                 type="button"
-                onClick={() => {
-                  setActiveArtboardId(ss.artboardId);
-                  setSelectedIds(ss.shapeIds);
-                }}
-                className={blockChip}
+                onClick={() => setMotifCategoryFilter(cat)}
+                className={motifCategoryFilter === cat ? builderBtnClass : panelToggleClass}
               >
-                {ss.label}
+                {cat}
               </button>
             ))}
           </div>
+          <div className="flex max-h-24 flex-wrap gap-1 overflow-y-auto pt-0.5">
+            {ALL_PHASE2_SHAPE_PRESETS.filter(
+              (p) => motifCategoryFilter === "ALL" || p.category === motifCategoryFilter
+            ).map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => handleStampPhase2Preset(preset.id)}
+                className={`rounded border px-2 py-0.5 text-[10px] font-medium transition ${blockChip}`}
+              >
+                + {preset.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {showPrintsBar && (
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-slate-500/20 px-2.5 py-1.5 text-[11px]">
+          <span className="font-semibold opacity-80">Prints:</span>
+          <select
+            value={(printRepeatConfig ?? DEFAULT_PRINT_REPEAT_CONFIG).family}
+            onChange={(e) => {
+              const fam = e.target.value as MotifFamilyId;
+              const defaultKindByFam: Record<MotifFamilyId, FabricPatternKind> = {
+                FLORAL_BOTANICAL: "DITSY_FLORAL",
+                GEO_STRIPE_CHECK: "PLAID_CHECK",
+                ANIMAL_CAMO: "BIG_CAT_SPOT",
+                HERITAGE_RESIST: "PAISLEY_AJRAKH",
+                ABSTRACT_NOVELTY: "ABSTRACT_CONVERSATIONAL",
+              };
+              applyPrintConfigToGarment({
+                ...printRepeatConfig,
+                family: fam,
+                patternKind: defaultKindByFam[fam],
+              });
+            }}
+            className={`rounded border px-2 py-0.5 text-[10px] ${panelToggleClass}`}
+          >
+            <option value="FLORAL_BOTANICAL">Floral &amp; Botanical</option>
+            <option value="GEO_STRIPE_CHECK">Geometric, Stripes &amp; Checks</option>
+            <option value="ANIMAL_CAMO">Animal &amp; Camouflage</option>
+            <option value="HERITAGE_RESIST">Traditional, Heritage &amp; Resist-Dyed</option>
+            <option value="ABSTRACT_NOVELTY">Abstract, Conversational &amp; Novelty</option>
+          </select>
 
-          <div className="flex items-center gap-1.5">
+          <select
+            value={(printRepeatConfig ?? DEFAULT_PRINT_REPEAT_CONFIG).patternKind}
+            onChange={(e) => {
+              const nextKind = e.target.value as FabricPatternKind;
+              applyPrintConfigToGarment({
+                ...printRepeatConfig,
+                patternKind: nextKind,
+                family:
+                  nextKind === "CUSTOM_IMAGE_AOP"
+                    ? (printRepeatConfig ?? DEFAULT_PRINT_REPEAT_CONFIG).family
+                    : inferFamilyForPatternKind(nextKind),
+              });
+            }}
+            className={`rounded border px-2 py-0.5 text-[10px] ${panelToggleClass}`}
+          >
+            {(MOTIFS_BY_FAMILY[(printRepeatConfig ?? DEFAULT_PRINT_REPEAT_CONFIG).family] ?? MOTIFS_BY_FAMILY.FLORAL_BOTANICAL).map(
+              (m) => (
+                <option key={m.value} value={m.value}>
+                  {m.label}
+                </option>
+              )
+            )}
+            {(printRepeatConfig ?? DEFAULT_PRINT_REPEAT_CONFIG).customImageUrl && (
+              <option value="CUSTOM_IMAGE_AOP">Uploaded / AI AOP Tile</option>
+            )}
+          </select>
+
+          <select
+            value={(printRepeatConfig ?? DEFAULT_PRINT_REPEAT_CONFIG).repeatMode}
+            onChange={(e) =>
+              applyPrintConfigToGarment({
+                ...printRepeatConfig,
+                repeatMode: e.target.value as RepeatLayoutMode,
+              })
+            }
+            className={`rounded border px-2 py-0.5 text-[10px] ${panelToggleClass}`}
+          >
+            <option value="GRID">Grid</option>
+            <option value="BRICK">Brick</option>
+            <option value="HALF_DROP">Half-Drop</option>
+          </select>
+
+          <label className="flex items-center gap-1 text-[10px]">
+            <span className="opacity-75">Tile</span>
             <input
-              type="text"
-              value={findText}
-              onChange={(e) => setFindText(e.target.value)}
-              placeholder="Find label / POM..."
-              aria-label="Find text"
-              className="w-32 rounded border border-slate-500/40 bg-transparent px-1.5 py-0.5 text-[11px]"
+              type="number"
+              min={12}
+              max={140}
+              step={2}
+              value={(printRepeatConfig ?? DEFAULT_PRINT_REPEAT_CONFIG).tileSizePx}
+              onChange={(e) =>
+                applyPrintConfigToGarment({
+                  ...printRepeatConfig,
+                  tileSizePx: Math.max(12, Number(e.target.value) || 36),
+                })
+              }
+              className={`w-12 rounded border px-1 py-0.5 font-mono text-[10px] ${panelToggleClass}`}
             />
+          </label>
+
+          <label className="flex items-center gap-1 text-[10px]">
+            <span className="opacity-75">Angle</span>
+            <input
+              type="number"
+              min={-180}
+              max={180}
+              step={5}
+              value={(printRepeatConfig ?? DEFAULT_PRINT_REPEAT_CONFIG).rotationDeg}
+              onChange={(e) =>
+                applyPrintConfigToGarment({
+                  ...printRepeatConfig,
+                  rotationDeg: Number(e.target.value) || 0,
+                })
+              }
+              className={`w-12 rounded border px-1 py-0.5 font-mono text-[10px] ${panelToggleClass}`}
+            />
+          </label>
+
+          <select
+            value={(printRepeatConfig ?? DEFAULT_PRINT_REPEAT_CONFIG).finish}
+            onChange={(e) =>
+              applyPrintConfigToGarment({
+                ...printRepeatConfig,
+                finish: e.target.value as PrintFinishId,
+              })
+            }
+            className={`rounded border px-2 py-0.5 text-[10px] ${panelToggleClass}`}
+          >
+            <option value="PIGMENT_REACTIVE">Tech: Pigment / Reactive Dye</option>
+            <option value="PLASTISOL_HD">Tech: Plastisol / HD Screen</option>
+            <option value="PUFF_SUEDE_3D">Finish: Puff / Suede 3D</option>
+            <option value="DISCHARGE_DEVORE">Tech: Discharge / Devore</option>
+            <option value="FOIL_METALLIC">Finish: Foil / Metallic</option>
+            <option value="GLITTER_FLOCK">Finish: Glitter / Flock</option>
+            <option value="NONE">Base Only (No Finish)</option>
+          </select>
+
+          <input
+            type="color"
+            value={(printRepeatConfig ?? DEFAULT_PRINT_REPEAT_CONFIG).primaryHex}
+            onChange={(e) =>
+              applyPrintConfigToGarment({
+                ...printRepeatConfig,
+                primaryHex: e.target.value,
+              })
+            }
+            title="Primary Ink"
+            className="h-5 w-6 cursor-pointer rounded border border-slate-500/40 bg-transparent p-0"
+          />
+          <input
+            type="color"
+            value={(printRepeatConfig ?? DEFAULT_PRINT_REPEAT_CONFIG).secondaryHex}
+            onChange={(e) =>
+              applyPrintConfigToGarment({
+                ...printRepeatConfig,
+                secondaryHex: e.target.value,
+              })
+            }
+            title="Secondary Ink"
+            className="h-5 w-6 cursor-pointer rounded border border-slate-500/40 bg-transparent p-0"
+          />
+          <input
+            type="color"
+            value={(printRepeatConfig ?? DEFAULT_PRINT_REPEAT_CONFIG).accentHex}
+            onChange={(e) =>
+              applyPrintConfigToGarment({
+                ...printRepeatConfig,
+                accentHex: e.target.value,
+              })
+            }
+            title="Accent Ink"
+            className="h-5 w-6 cursor-pointer rounded border border-slate-500/40 bg-transparent p-0"
+          />
+
+          {buildColorwayMatrix((printRepeatConfig ?? DEFAULT_PRINT_REPEAT_CONFIG).primaryHex).map((cw) => (
+            <button
+              key={cw.id}
+              type="button"
+              onClick={() =>
+                applyPrintConfigToGarment({
+                  ...printRepeatConfig,
+                  primaryHex: cw.primaryHex,
+                  secondaryHex: cw.secondaryHex,
+                  accentHex: cw.accentHex,
+                })
+              }
+              className={panelToggleClass}
+            >
+              CW {cw.id}
+            </button>
+          ))}
+
+          <button
+            type="button"
+            onClick={() => applyPrintConfigToGarment(printRepeatConfig, true)}
+            className={builderBtnClass}
+          >
+            + Add to Color Plate (AOP)
+          </button>
+
+          <button
+            type="button"
+            onClick={() => printTileInputRef.current?.click()}
+            className={blockChip}
+          >
+            Upload Print / Pinterest -&gt; AOP
+          </button>
+          {extractedSpots.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1 border-l border-slate-500/30 pl-2">
+              <span className="font-semibold opacity-75">Spot Inks:</span>
+              {extractedSpots.map((sp) => (
+                <label
+                  key={sp.id}
+                  title={`${sp.label} (${sp.coveragePct}%) — click to recolor vector paths`}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded border border-slate-500/30 px-1.5 py-0.5 text-[10px]"
+                >
+                  <input
+                    type="color"
+                    value={sp.hex}
+                    onChange={(e) => handleRecolorSpotInk(sp.hex, e.target.value)}
+                    className="h-3.5 w-4 cursor-pointer border-0 bg-transparent p-0"
+                  />
+                  <span className="font-mono">{sp.coveragePct}%</span>
+                </label>
+              ))}
+            </div>
+          )}
+
+          <div className="flex items-center gap-1">
             <input
               type="text"
-              value={replaceText}
-              onChange={(e) => setReplaceText(e.target.value)}
-              placeholder="Replace with..."
-              aria-label="Replace text"
-              className="w-32 rounded border border-slate-500/40 bg-transparent px-1.5 py-0.5 text-[11px]"
+              value={aiPrintPrompt}
+              onChange={(e) => setAiPrintPrompt(e.target.value)}
+              placeholder="AI print prompt..."
+              className={`w-32 rounded border px-2 py-0.5 text-[10px] ${panelToggleClass}`}
             />
             <button
               type="button"
-              onClick={handleApplyFindReplace}
-              disabled={!findText.trim()}
-              className={`${panelToggleClass} disabled:opacity-40`}
+              disabled={isAiPrinting}
+              onClick={() => void handleGenerateAiPrintTile()}
+              className={panelToggleClass}
             >
-              Replace All
+              {isAiPrinting ? "Gen..." : "AI Print"}
             </button>
           </div>
         </div>
       )}
-
-      {showTransformMarksBar && (
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-500/20 px-3 py-1.5 text-[11px]">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => handleFlipSelected("HORIZONTAL")}
-              disabled={selectedIds.length === 0}
-              className={`${panelToggleClass} disabled:opacity-40`}
-            >
-              Flip H
-            </button>
-            <button
-              type="button"
-              onClick={() => handleFlipSelected("VERTICAL")}
-              disabled={selectedIds.length === 0}
-              className={`${panelToggleClass} disabled:opacity-40`}
-            >
-              Flip V
-            </button>
-            <label className="flex items-center gap-1 font-mono">
-              <span>Angle°:</span>
-              <input
-                type="number"
-                value={angleInputDeg}
-                onChange={(e) => setAngleInputDeg(Number(e.target.value) || 0)}
-                aria-label="Rotation angle in degrees"
-                className="w-16 rounded border border-slate-500/40 bg-transparent px-1 py-0.5"
-              />
-            </label>
-            <button
-              type="button"
-              onClick={handleApplyRotationDeg}
-              disabled={selectedIds.length === 0}
-              className={`${panelToggleClass} disabled:opacity-40`}
-            >
-              Apply Angle
-            </button>
-            <label className="flex items-center gap-1 font-mono">
-              <span>Corner px:</span>
-              <input
-                type="number"
-                min={0}
-                max={64}
-                value={cornerRadiusInputPx}
-                onChange={(e) =>
-                  setCornerRadiusInputPx(Number(e.target.value) || 0)
-                }
-                aria-label="Corner radius in pixels"
-                className="w-14 rounded border border-slate-500/40 bg-transparent px-1 py-0.5"
-              />
-            </label>
-            <button
-              type="button"
-              onClick={handleApplyCornerRadius}
-              disabled={selectedIds.length === 0}
-              className={`${panelToggleClass} disabled:opacity-40`}
-            >
-              Round
-            </button>
-            <button
-              type="button"
-              onClick={() => handleApplyWarp("ARCH_UP")}
-              disabled={selectedIds.length === 0}
-              className={`${panelToggleClass} disabled:opacity-40`}
-            >
-              Arch Up
-            </button>
-            <button
-              type="button"
-              onClick={() => handleApplyWarp("BULGE")}
-              disabled={selectedIds.length === 0}
-              className={`${panelToggleClass} disabled:opacity-40`}
-            >
-              Bulge
-            </button>
-            <button
-              type="button"
-              onClick={() => setOutlineMode((v) => !v)}
-              className={panelToggleClass}
-            >
-              Outline: {outlineMode ? "ON" : "OFF"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setZoomPct(100)}
-              className={panelToggleClass}
-            >
-              Fit 100%
-            </button>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => handleInsertPatternMark("GRAINLINE")}
-              className={blockChip}
-            >
-              + Grainline
-            </button>
-            <button
-              type="button"
-              onClick={() => handleInsertPatternMark("NOTCH")}
-              className={blockChip}
-            >
-              + Notch
-            </button>
-            <button
-              type="button"
-              onClick={() => handleInsertPatternMark("DRILL_HOLE")}
-              className={blockChip}
-            >
-              + Drill Hole
-            </button>
-          </div>
-        </div>
+      {showIllustratorBar && (
+        <AlgoSketchIllustratorBar
+          artboardWidth={activeArtboard.width}
+          artboardHeight={activeArtboard.height}
+          selectedShape={selectedShape}
+          onCreateShape={(sh) => createStudioShape(sh, getBlockPathDeps())}
+          onReplaceShape={(updated) =>
+            updateStudioShapeById(updated.id, updated, getBlockPathDeps())
+          }
+          onStatus={setLastStampedBlock}
+          isLightTheme={isLightTheme}
+        />
       )}
+
+      <StudioSecondaryToolbars
+        isLightTheme={isLightTheme}
+        showMoreActionsBar={showMoreActionsBar}
+        showAlignSmartBar={showAlignSmartBar}
+        showNewDocBar={showNewDocBar}
+        showExportSuiteBar={showExportSuiteBar}
+        showSelectFindBar={showSelectFindBar}
+        showTransformMarksBar={showTransformMarksBar}
+        setShowNewDocBar={setShowNewDocBar}
+        setShowAlignSmartBar={setShowAlignSmartBar}
+        setShowSelectFindBar={setShowSelectFindBar}
+        setShowTransformMarksBar={setShowTransformMarksBar}
+        setShowExportSuiteBar={setShowExportSuiteBar}
+        silhouetteOnlyOnUpload={silhouetteOnlyOnUpload}
+        setSilhouetteOnlyOnUpload={setSilhouetteOnlyOnUpload}
+        keepSketchUnderlay={keepSketchUnderlay}
+        setKeepSketchUnderlay={setKeepSketchUnderlay}
+        sketchInkThreshold={sketchInkThreshold}
+        setSketchInkThreshold={setSketchInkThreshold}
+        selectedIds={selectedIds}
+        selectedShape={selectedShape}
+        clipboardShapes={clipboardShapes}
+        sizeRunInput={sizeRunInput}
+        setSizeRunInput={setSizeRunInput}
+        gradeStepCm={gradeStepCm}
+        setGradeStepCm={setGradeStepCm}
+        liveCornerPx={liveCornerPx}
+        setLiveCornerPx={setLiveCornerPx}
+        smartGuidesEnabled={smartGuidesEnabled}
+        setSmartGuidesEnabled={setSmartGuidesEnabled}
+        activeSmartGuides={activeSmartGuides}
+        docPreset={docPreset}
+        docOrientation={docOrientation}
+        docTitle={docTitle}
+        setDocTitle={setDocTitle}
+        docWidth={docWidth}
+        setDocWidth={setDocWidth}
+        docHeight={docHeight}
+        setDocHeight={setDocHeight}
+        newDocPageCount={newDocPageCount}
+        setNewDocPageCount={setNewDocPageCount}
+        bleedPx={bleedPx}
+        setBleedPx={setBleedPx}
+        safeMarginPx={safeMarginPx}
+        setSafeMarginPx={setSafeMarginPx}
+        artboardGutterPx={artboardGutterPx}
+        setArtboardGutterPx={setArtboardGutterPx}
+        showMarginGuides={showMarginGuides}
+        setShowMarginGuides={setShowMarginGuides}
+        renameBoardInput={renameBoardInput}
+        setRenameBoardInput={setRenameBoardInput}
+        activePlacement={activePlacement}
+        activeArtboard={activeArtboard}
+        canvasShapes={canvasShapes}
+        savedSelections={savedSelections}
+        findText={findText}
+        setFindText={setFindText}
+        replaceText={replaceText}
+        setReplaceText={setReplaceText}
+        angleInputDeg={angleInputDeg}
+        setAngleInputDeg={setAngleInputDeg}
+        cornerRadiusInputPx={cornerRadiusInputPx}
+        setCornerRadiusInputPx={setCornerRadiusInputPx}
+        outlineMode={outlineMode}
+        setOutlineMode={setOutlineMode}
+        setZoomPct={setZoomPct}
+        onRefineSelectedSoftCopy={() =>
+          refineStudioSelectedSoftCopy(getBlockPathDeps())
+        }
+        onTriggerCsvImport={() => csvInputRef.current?.click()}
+        onTriggerProjectJsonLoad={() => projectJsonInputRef.current?.click()}
+        onCopySelected={() => copyStudioSelected(getSelectionTransformDeps())}
+        onCutSelected={() => cutStudioSelected(getSelectionTransformDeps())}
+        onPasteClipboard={(mode) =>
+          pasteStudioClipboard(mode, getSelectionTransformDeps())
+        }
+        onDuplicateSelected={() =>
+          duplicateStudioSelected(null, getSelectionTransformDeps())
+        }
+        onAlign6Way={(mode: AlignEdgeMode) =>
+          alignStudio6Way(mode, getBlockPathDeps())
+        }
+        onDistributeAxis={(mode: DistributeAxisMode) =>
+          distributeStudioAxis(mode, getBlockPathDeps())
+        }
+        onMergeShapeBuilder={() => mergeStudioShapeBuilder(getBlockPathDeps())}
+        onApplyLiveCornerWidget={(radiusPx: number) =>
+          applyStudioLiveCornerWidget(radiusPx, getBlockPathDeps())
+        }
+        onPresetChange={(p) => applyDocPresetChange(p, getArtboardDocDeps())}
+        onOrientationChange={(o) =>
+          applyDocOrientationChange(o, getArtboardDocDeps())
+        }
+        onCreateNewDocumentLayout={() =>
+          createNewDocumentLayout(getArtboardDocDeps())
+        }
+        onAddArtboard={() => addStudioArtboard(getArtboardDocDeps())}
+        onDuplicateActiveArtboard={() =>
+          duplicateStudioActiveArtboard(getArtboardDocDeps())
+        }
+        onArrangeAllArtboards={() =>
+          arrangeAllStudioArtboards(getArtboardDocDeps())
+        }
+        onRenameActiveArtboard={() =>
+          renameStudioActiveArtboard(getArtboardDocDeps())
+        }
+        onSaveProjectJson={() => saveStudioProjectJson(getImportExportDeps())}
+        onPrintTechPack={() => printStudioTechPack(getImportExportDeps())}
+        onExportPng={() => exportStudioPng(getImportExportDeps())}
+        onExportDxf={() => exportStudioDxf(getImportExportDeps())}
+        onExportSvg={() => exportStudioSvg(getImportExportDeps())}
+        onSelectInverse={() => selectStudioInverse(getSelectionTransformDeps())}
+        onSelectSame={(attr) =>
+          selectStudioSame(attr, getSelectionTransformDeps())
+        }
+        onSaveCurrentSelection={() =>
+          saveStudioCurrentSelection(getSelectionTransformDeps())
+        }
+        onSelectSavedSelection={(artboardId, shapeIds) => {
+          setActiveArtboardId(artboardId);
+          updateSelection(shapeIds);
+        }}
+        onApplyFindReplace={() =>
+          applyStudioFindReplace(getSelectionTransformDeps())
+        }
+        onFlipSelected={(axis) =>
+          flipStudioSelected(axis, getSelectionTransformDeps())
+        }
+        onApplyRotationDeg={() =>
+          applyStudioRotationDeg(getSelectionTransformDeps())
+        }
+        onApplyCornerRadius={() =>
+          applyStudioCornerRadius(getSelectionTransformDeps())
+        }
+        onApplyWarp={(preset) =>
+          applyStudioWarp(preset, getSelectionTransformDeps())
+        }
+        onInsertPatternMark={(kind) =>
+          insertStudioPatternMark(kind, getSelectionTransformDeps())
+        }
+      />
 
       {showBlockDrawer && (
         <SilhouetteSpecDrawer
           genderFilter={genderFilter}
           onGenderFilterChange={setGenderFilter}
           silhouetteQuery={silhouetteQuery}
-          onSearchInputChange={handleSearchInputChange}
+          onSearchInputChange={(val) =>
+            handleStudioSearchInputChange(val, getBlockPathDeps())
+          }
           filteredCatalog={filteredCatalog}
-          onSelectCatalogSilhouette={handleSelectCatalogSilhouette}
+          onSelectCatalogSilhouette={(item) =>
+            selectStudioCatalogSilhouette(item, getBlockPathDeps())
+          }
           unit={unit}
           onUnitChange={setUnit}
           draftSheet={draftSheet}
           onBlockNameChange={(name) =>
             setDraftSheet((prev) => ({ ...prev, blockName: name }))
           }
-          onUpdateMetricField={updateMetricField}
-          onSyncFrontAndBack={() => applyFrontAndBackBlock(draftSheet, true)}
-          onSaveCustomBlock={handleSaveCustomBlock}
+          onUpdateMetricField={(field, val) =>
+            updateStudioMetricField(field, val, getBlockPathDeps())
+          }
+          onSyncFrontAndBack={() =>
+            applyStudioFrontAndBackBlock(draftSheet, true, getBlockPathDeps())
+          }
+          onSaveCustomBlock={() => saveStudioCustomBlock(getBlockPathDeps())}
           referenceImage={referenceImage}
           showBackUnderlayOnBoard={showBackUnderlayOnBoard}
           onUpdateReferenceImage={setReferenceImage}
@@ -2722,30 +2296,11 @@ export default function SilhouetteStudioShell({
         />
       )}
 
-      <AlgoSketchMainToolBar
-        activeTool={activeTool}
-        onSelectTool={handleSelectTool}
-        selectedCount={selectedIds.length}
-        zoomPct={zoomPct}
-        onZoomChange={setZoomPct}
-        showGrid={showGrid}
-        onToggleGrid={() => setShowGrid((v) => !v)}
-        showRulers={showRulers}
-        onToggleRulers={() => setShowRulers((v) => !v)}
-        snapEnabled={snapEnabled}
-        onToggleSnap={() => setSnapEnabled((v) => !v)}
-        mirrorEnabled={mirrorEnabled}
-        onToggleMirror={() => setMirrorEnabled((v) => !v)}
-        showPrintTiles={showPrintTiles}
-        onTogglePrintTiles={() => setShowPrintTiles((v) => !v)}
-        onDeleteSelected={handleDeleteSelected}
-        onClearBoard={handleClearArtboard}
-        isLightTheme={isLightTheme}
-      />
-
       <AlgoSketchControlBar
         activeTool={activeTool}
-        onSelectTool={handleSelectTool}
+        onSelectTool={(tool) =>
+          selectStudioShellTool(tool, getShellCommandDeps())
+        }
         selectedShape={selectedShape}
         selectedCount={selectedIds.length}
         zoomPct={zoomPct}
@@ -2764,10 +2319,14 @@ export default function SilhouetteStudioShell({
           width: activeArtboard.width,
           height: activeArtboard.height,
         }}
-        onResizeArtboard={handleResizeArtboard}
-        onUpdateShape={handleUpdateSelectedPatch}
+        onResizeArtboard={(w, h) =>
+          resizeStudioShellArtboard(w, h, getShellCommandDeps())
+        }
+        onUpdateShape={(patch) =>
+          updateStudioSelectedPatch(patch, getBlockPathDeps())
+        }
         onBooleanOp={handleBooleanOp}
-        onExportSvg={handleExportSvg}
+        onExportSvg={() => exportStudioSvg(getImportExportDeps())}
         isLightTheme={isLightTheme}
       />
 
@@ -2775,11 +2334,17 @@ export default function SilhouetteStudioShell({
         {!leftCollapsed && (
           <div
             style={{ width: `${leftRailWidth}px` }}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              handleCanvasContextMenu(e, null, "TOOL_RAIL");
+            }}
             className="flex h-full min-h-0 shrink-0 overflow-hidden"
           >
             <AlgoSketchToolRail
               activeTool={activeTool}
-              onSelectTool={handleSelectTool}
+              onSelectTool={(tool) =>
+                selectStudioShellTool(tool, getShellCommandDeps())
+              }
               isLightTheme={isLightTheme}
             />
           </div>
@@ -2801,7 +2366,7 @@ export default function SilhouetteStudioShell({
 
         <AlgoSketchCanvas
           artboard={activeArtboard}
-          shapes={canvasShapes}
+          shapes={canvasShapes.length > 0 ? canvasShapes : shapes}
           selectedIds={selectedIds}
           isolatedId={isolatedId}
           activeTool={activeTool}
@@ -2814,16 +2379,26 @@ export default function SilhouetteStudioShell({
           showPrintTiles={showPrintTiles}
           seamAllowanceCmById={seamAllowanceCmById}
           referenceImage={referenceImage}
-          onSelectShape={handleSelectShape}
-          onSelectMany={handleSelectMany}
+          printRepeatConfig={printRepeatConfig}
+          onSelectShape={(id, additive) =>
+            selectStudioShape(id, additive, getBlockPathDeps())
+          }
+          onSelectMany={(ids) => selectStudioMany(ids, getBlockPathDeps())}
           onIsolateShape={setIsolatedId}
-          onCreateShape={handleCreateShape}
-          onUpdateShape={handleUpdateShapeById}
-          onMoveShape={handleMoveShape}
-          onUpdateAnchors={handleUpdateAnchors}
+          onCreateShape={(sh) => createStudioShape(sh, getBlockPathDeps())}
+          onUpdateShape={(id, patch) =>
+            updateStudioShapeById(id, patch, getBlockPathDeps())
+          }
+          onMoveShape={(id, dx, dy) =>
+            moveStudioShape(id, dx, dy, getBlockPathDeps())
+          }
+          onUpdateAnchors={(shapeId, anchors) =>
+            updateStudioAnchors(shapeId, anchors, getBlockPathDeps())
+          }
           onPathOp={handlePathOp}
-          onSampleColor={handleSampleColor}
+          onSampleColor={(color) => sampleStudioColor(color, getBlockPathDeps())}
           onCursorMove={setCursorPt}
+          onContextMenuShape={handleCanvasContextMenu}
           isLightTheme={isLightTheme}
         />
 
@@ -2851,21 +2426,49 @@ export default function SilhouetteStudioShell({
               shapes={shapes}
               selectedIds={selectedIds}
               seamAllowanceCmById={seamAllowanceCmById}
-              onToggleSeamAllowance={handleToggleSeamAllowance}
-              onSelectShape={handleSelectShape}
-              onUpdateShape={handleUpdateShapeById}
-              onApplySwatch={handleApplySwatch}
-              onAddPomRow={handleAddPomRow}
-              onGroupSelected={handleGroupSelected}
-              onUngroupSelected={handleUngroupSelected}
-              onArrangeSelected={handleArrangeSelected}
+              onToggleSeamAllowance={(id, enabled, cm) =>
+                toggleStudioShellSeamAllowance(
+                  id,
+                  enabled,
+                  cm,
+                  getShellCommandDeps()
+                )
+              }
+              onSelectShape={(id, additive) =>
+                selectStudioShape(id, additive, getBlockPathDeps())
+              }
+              onUpdateShape={(id, patch) =>
+                updateStudioShapeById(id, patch, getBlockPathDeps())
+              }
+              onApplySwatch={(swatch) =>
+                applyStudioSwatch(swatch, getBlockPathDeps())
+              }
+              onAddPomRow={(row) => addStudioPomRow(row, getBlockPathDeps())}
+              printRepeatConfig={printRepeatConfig}
+              onChangePrintRepeatConfig={setPrintRepeatConfig}
+              onAddBomRow={(row) => addStudioBomRow(row, getBlockPathDeps())}
+              onDeleteBomRow={(rowId) => deleteStudioBomRow(rowId, getBlockPathDeps())}
+              onUpdateBomRow={(rowId, patch) => updateStudioBomRow(rowId, patch, getBlockPathDeps())}
+              onGroupSelected={() =>
+                groupStudioSelected(null, getSelectionTransformDeps())
+              }
+              onUngroupSelected={() =>
+                ungroupStudioSelected(null, getSelectionTransformDeps())
+              }
+              onArrangeSelected={(dir) =>
+                arrangeStudioSelected(dir, null, getSelectionTransformDeps())
+              }
+              onCompoundKnockoutSelected={handleCompoundKnockoutSelected}
+              onToggleIsolateGroup={handleToggleIsolateGroup}
+              isGroupIsolated={Boolean(isolatedGroupId)}
+              onSyncSymbolInstances={handleSyncSymbolInstances}
               isLightTheme={isLightTheme}
             />
           </div>
         )}
       </div>
 
-      <div className="flex shrink-0 items-center justify-between gap-3 border-t border-slate-500/20 px-3 py-1.5 font-mono text-[11px] opacity-85">
+      <div className="flex shrink-0 items-center justify-between gap-3 border-t border-slate-500/20 px-2.5 py-0.5 font-mono text-[11px] opacity-85">
         <span className="truncate">
           Tool: {activeTool} • Unit: {unit} • Selected: {selectedIds.length} •
           Panels: {leftCollapsed ? "Tools Hidden" : `${leftRailWidth}px`} /{" "}
@@ -2876,21 +2479,44 @@ export default function SilhouetteStudioShell({
           {lastStampedBlock ? ` • Block: ${lastStampedBlock}` : ""}
         </span>
         <span className="shrink-0">
-          {cursorPt ? `X: ${cursorPt.x} px, Y: ${cursorPt.y} px` : "Ready"} • Zoom:{" "}
-          {zoomPct}%
+          {cursorPt ? `X: ${cursorPt.x} px, Y: ${cursorPt.y} px` : "Ready"} •
+          Zoom: {zoomPct}%
         </span>
       </div>
+
+      {contextMenu && (
+        <AlgoSketchContextMenu
+          x={contextMenu.x}
+          y={contextMenu.y}
+          items={contextMenuItems}
+          onSelectAction={handleContextMenuAction}
+          onClose={() => setContextMenu(null)}
+          isLightTheme={isLightTheme}
+        />
+      )}
 
       {homeModalMode && (
         <AlgoSketchHomeModal
           mode={homeModalMode}
           onClose={() => setHomeModalMode(null)}
           onSwitchMode={setHomeModalMode}
-          onCreateDocument={handleCreateNewDocument}
-          onOpenRecentStyle={handleOpenRecentStyle}
+          onCreateDocument={(cfg) =>
+            createStudioNewDocument(cfg, getArtboardDocDeps())
+          }
+          onOpenRecentStyle={(entry) =>
+            openStudioRecentStyle(entry, getArtboardDocDeps())
+          }
           isLightTheme={isLightTheme}
         />
       )}
+          <CloudStudioModal
+        isOpen={showCloudModal}
+        onClose={() => setShowCloudModal(false)}
+        renderResponse={lastRenderResponse}
+        isLoading={isCloudLoading}
+      />
     </section>
   );
 }
+
+

@@ -1,4 +1,4 @@
-﻿export type StudioModuleKey =
+export type StudioModuleKey =
   | "merchandising_radar"
   | "trend_intelligence"
   | "silhouette_studio"
@@ -279,6 +279,29 @@ export const SKETCH_TOOLS_107: SketchToolDef[] = [
   { id: "callout_pin", label: "Technical Note Pin", group: "VIEW_ARTBOARD" },
 ];
 
+export type StudioBlendMode =
+  | "normal"
+  | "multiply"
+  | "screen"
+  | "overlay"
+  | "soft-light"
+  | "color";
+
+export type LayerRoleTag =
+  | "BASE_BLOCK"
+  | "ARTWORK"
+  | "PRINT_FILL"
+  | "WASH_TEXTURE"
+  | "EMBROIDERY_TRIM"
+  | "TYPOGRAPHY"
+  | "ANNOTATION"
+  | "GUIDE";
+
+export type SymmetryAxis =
+  | "NONE"
+  | "CENTER_VERTICAL"
+  | "CENTER_HORIZONTAL";
+
 export interface Point2D {
   x: number;
   y: number;
@@ -332,11 +355,19 @@ export interface GarmentShape {
   stitchPreset?: StitchPreset;
   dashArray?: string;
   opacity: number;
+  blendMode?: StudioBlendMode;
+  clipToShapeId?: string;
+  isClipMask?: boolean;
+  isCompoundPath?: boolean;
+  mirrorAxis?: SymmetryAxis;
+  layerTag?: LayerRoleTag;
   swatchId?: string;
   pomCode?: string;
   measurementCm?: number;
   text?: string;
   fontSize?: number;
+  symbolMasterId?: string;
+  symbolInstanceOfId?: string;
   locked: boolean;
   visible: boolean;
 }

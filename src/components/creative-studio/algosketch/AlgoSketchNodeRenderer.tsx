@@ -11,6 +11,8 @@ import {
   FabricPatternDefs,
   FabricPatternKind,
   getFabricPatternId,
+  inferFabricPatternKind,
+  PrintRepeatConfig,
   resolveStitchBrushDash,
 } from "./patternFillAndBrushes";
 import { GarmentShape } from "./sketchTypes";
@@ -22,8 +24,26 @@ import {
 export interface NodeRenderStyleOptions {
   patternKind?: FabricPatternKind;
   patternBaseHex?: string;
+  printRepeatConfig?: PrintRepeatConfig;
   textCurvePreset?: TextCurvePreset;
   letterSpacingPx?: number;
+}
+
+function toCssBlendMode(mode?: string): React.CSSProperties["mixBlendMode"] {
+  switch (mode) {
+    case "multiply":
+      return "multiply";
+    case "screen":
+      return "screen";
+    case "overlay":
+      return "overlay";
+    case "soft-light":
+      return "soft-light";
+    case "color":
+      return "color";
+    default:
+      return "normal";
+  }
 }
 
 export function renderGarmentNode(
@@ -34,7 +54,8 @@ export function renderGarmentNode(
   saCm: number | undefined,
   onDown: (e: React.PointerEvent, s: GarmentShape) => void,
   onDoubleClick: (e: React.MouseEvent, s: GarmentShape) => void,
-  styleOpts?: NodeRenderStyleOptions
+  styleOpts?: NodeRenderStyleOptions,
+  onContextMenu?: (e: React.MouseEvent, s: GarmentShape) => void
 ) {
   if (!sh.visible) return null;
   const stroke = isSelected
@@ -45,8 +66,17 @@ export function renderGarmentNode(
   const strokeWidth =
     isSelected || isIsolatedTarget ? sh.strokeWidth + 1 : sh.strokeWidth;
   const dashArray = resolveStitchBrushDash(sh.stitchPreset, sh.dashArray);
-  const patternKind = styleOpts?.patternKind ?? "NONE";
-  const patternBaseHex = styleOpts?.patternBaseHex ?? sh.fill;
+  const inferredSwatchKind = sh.swatchId
+    ? inferFabricPatternKind(sh.swatchId, sh.name)
+    : "NONE";
+  const patternKind =
+    styleOpts?.patternKind && styleOpts.patternKind !== "NONE"
+      ? styleOpts.patternKind
+      : inferredSwatchKind;
+  const patternBaseHex =
+    styleOpts?.printRepeatConfig?.primaryHex ??
+    styleOpts?.patternBaseHex ??
+    sh.fill;
   const patId =
     sh.fill && sh.fill !== "none" && sh.fill !== "transparent"
       ? getFabricPatternId(patternKind, patternBaseHex)
@@ -65,21 +95,39 @@ export function renderGarmentNode(
   const rotCy = y + h / 2;
   const rotAttr = rotDeg ? `rotate(${rotDeg} ${rotCx} ${rotCy})` : undefined;
 
+  const handleCtx = (e: React.MouseEvent) => {
+    if (!onContextMenu) return;
+    e.preventDefault();
+    e.stopPropagation();
+    onContextMenu(e, sh);
+  };
+
   if (sh.kind === "path" && sh.anchors && sh.anchors.length > 1) {
     const d = buildSvgPathD(sh.anchors, sh.closed !== false);
     const dx = sh.x ?? 0;
     const dy = sh.y ?? 0;
     const tr = [
-      dx !== 0 || dy !== 0 ? `translate(${dx}, ${dy})` : "",
       rotAttr ?? "",
+      dx !== 0 || dy !== 0 ? `translate(${dx}, ${dy})` : "",
     ]
       .filter(Boolean)
       .join(" ");
     return (
-      <g key={sh.id}>
-        {patId && <FabricPatternDefs baseHex={patternBaseHex} kind={patternKind} />}
+      <g
+        key={sh.id}
+        clipPath={sh.clipToShapeId ? `url(#clip-${sh.clipToShapeId})` : undefined}
+        pointerEvents="all"
+      >
+        {patId && (
+          <FabricPatternDefs
+            baseHex={patternBaseHex}
+            kind={patternKind}
+            repeatConfig={styleOpts?.printRepeatConfig}
+          />
+        )}
         <path
           d={d}
+          fillRule={sh.isCompoundPath ? "evenodd" : "nonzero"}
           transform={tr || undefined}
           fill={resolvedFill}
           stroke={stroke}
@@ -88,8 +136,11 @@ export function renderGarmentNode(
           strokeLinejoin="round"
           strokeLinecap="round"
           opacity={effectiveOpacity}
+          style={{ mixBlendMode: toCssBlendMode(sh.blendMode) }}
+          pointerEvents="all"
           onPointerDown={(e) => onDown(e, sh)}
           onDoubleClick={(e) => onDoubleClick(e, sh)}
+          onContextMenu={handleCtx}
           className="cursor-pointer"
         />
       </g>
@@ -98,8 +149,18 @@ export function renderGarmentNode(
 
   if (sh.kind === "polygon") {
     return (
-      <g key={sh.id}>
-        {patId && <FabricPatternDefs baseHex={patternBaseHex} kind={patternKind} />}
+      <g
+        key={sh.id}
+        clipPath={sh.clipToShapeId ? `url(#clip-${sh.clipToShapeId})` : undefined}
+        pointerEvents="all"
+      >
+        {patId && (
+          <FabricPatternDefs
+            baseHex={patternBaseHex}
+            kind={patternKind}
+            repeatConfig={styleOpts?.printRepeatConfig}
+          />
+        )}
         <polygon
           transform={rotAttr}
           points={buildPolygonPoints(x, y, w, h, sh.sides ?? 6)}
@@ -109,8 +170,11 @@ export function renderGarmentNode(
           strokeDasharray={dashArray}
           strokeLinejoin="round"
           opacity={effectiveOpacity}
+          style={{ mixBlendMode: toCssBlendMode(sh.blendMode) }}
+          pointerEvents="all"
           onPointerDown={(e) => onDown(e, sh)}
           onDoubleClick={(e) => onDoubleClick(e, sh)}
+          onContextMenu={handleCtx}
           className="cursor-pointer"
         />
       </g>
@@ -119,8 +183,18 @@ export function renderGarmentNode(
 
   if (sh.kind === "star") {
     return (
-      <g key={sh.id}>
-        {patId && <FabricPatternDefs baseHex={patternBaseHex} kind={patternKind} />}
+      <g
+        key={sh.id}
+        clipPath={sh.clipToShapeId ? `url(#clip-${sh.clipToShapeId})` : undefined}
+        pointerEvents="all"
+      >
+        {patId && (
+          <FabricPatternDefs
+            baseHex={patternBaseHex}
+            kind={patternKind}
+            repeatConfig={styleOpts?.printRepeatConfig}
+          />
+        )}
         <polygon
           transform={rotAttr}
           points={buildStarPoints(
@@ -137,8 +211,11 @@ export function renderGarmentNode(
           strokeDasharray={dashArray}
           strokeLinejoin="round"
           opacity={effectiveOpacity}
+          style={{ mixBlendMode: toCssBlendMode(sh.blendMode) }}
+          pointerEvents="all"
           onPointerDown={(e) => onDown(e, sh)}
           onDoubleClick={(e) => onDoubleClick(e, sh)}
+          onContextMenu={handleCtx}
           className="cursor-pointer"
         />
       </g>
@@ -149,6 +226,7 @@ export function renderGarmentNode(
     return (
       <path
         key={sh.id}
+        clipPath={sh.clipToShapeId ? `url(#clip-${sh.clipToShapeId})` : undefined}
         transform={rotAttr}
         d={buildArcPathD(
           x,
@@ -164,8 +242,11 @@ export function renderGarmentNode(
         strokeDasharray={dashArray}
         strokeLinecap="round"
         opacity={effectiveOpacity}
+        style={{ mixBlendMode: toCssBlendMode(sh.blendMode) }}
+        pointerEvents="all"
         onPointerDown={(e) => onDown(e, sh)}
         onDoubleClick={(e) => onDoubleClick(e, sh)}
+        onContextMenu={handleCtx}
         className="cursor-pointer"
       />
     );
@@ -180,9 +261,17 @@ export function renderGarmentNode(
     return (
       <g
         key={sh.id}
+        clipPath={sh.clipToShapeId ? `url(#clip-${sh.clipToShapeId})` : undefined}
         transform={rotDeg ? `rotate(${rotDeg} ${cx} ${cy})` : undefined}
+        pointerEvents="all"
       >
-        {patId && <FabricPatternDefs baseHex={patternBaseHex} kind={patternKind} />}
+        {patId && (
+          <FabricPatternDefs
+            baseHex={patternBaseHex}
+            kind={patternKind}
+            repeatConfig={styleOpts?.printRepeatConfig}
+          />
+        )}
         <ellipse
           cx={cx}
           cy={cy}
@@ -193,8 +282,11 @@ export function renderGarmentNode(
           strokeWidth={strokeWidth}
           strokeDasharray={dashArray}
           opacity={effectiveOpacity}
+          style={{ mixBlendMode: toCssBlendMode(sh.blendMode) }}
+          pointerEvents="all"
           onPointerDown={(e) => onDown(e, sh)}
           onDoubleClick={(e) => onDoubleClick(e, sh)}
+          onContextMenu={handleCtx}
           className="cursor-pointer"
         />
         {sh.text && (
@@ -223,6 +315,19 @@ export function renderGarmentNode(
             pointerEvents="none"
           />
         )}
+        {sh.isClipMask && (
+          <ellipse
+            cx={cx}
+            cy={cy}
+            rx={rx}
+            ry={ry}
+            fill="none"
+            stroke="#f59e0b"
+            strokeWidth={1.2}
+            strokeDasharray="4 3"
+            pointerEvents="none"
+          />
+        )}
       </g>
     );
   }
@@ -233,10 +338,14 @@ export function renderGarmentNode(
     return (
       <g
         key={sh.id}
+        clipPath={sh.clipToShapeId ? `url(#clip-${sh.clipToShapeId})` : undefined}
         transform={rotAttr}
         opacity={effectiveOpacity}
+        style={{ mixBlendMode: toCssBlendMode(sh.blendMode) }}
+        pointerEvents="all"
         onPointerDown={(e) => onDown(e, sh)}
         onDoubleClick={(e) => onDoubleClick(e, sh)}
+        onContextMenu={handleCtx}
         className="cursor-pointer"
       >
         <line
@@ -269,14 +378,18 @@ export function renderGarmentNode(
     return (
       <polyline
         key={sh.id}
+        clipPath={sh.clipToShapeId ? `url(#clip-${sh.clipToShapeId})` : undefined}
         transform={rotAttr}
         points={`${x},${y} ${x + nw / 2},${y + nh} ${x + nw},${y}`}
         fill="none"
         stroke={stroke}
         strokeWidth={strokeWidth}
         opacity={effectiveOpacity}
+        style={{ mixBlendMode: toCssBlendMode(sh.blendMode) }}
+        pointerEvents="all"
         onPointerDown={(e) => onDown(e, sh)}
         onDoubleClick={(e) => onDoubleClick(e, sh)}
+        onContextMenu={handleCtx}
         className="cursor-pointer"
       />
     );
@@ -286,10 +399,14 @@ export function renderGarmentNode(
     return (
       <g
         key={sh.id}
+        clipPath={sh.clipToShapeId ? `url(#clip-${sh.clipToShapeId})` : undefined}
         transform={rotAttr}
+        pointerEvents="all"
         onPointerDown={(e) => onDown(e, sh)}
         onDoubleClick={(e) => onDoubleClick(e, sh)}
+        onContextMenu={handleCtx}
         opacity={effectiveOpacity}
+        style={{ mixBlendMode: toCssBlendMode(sh.blendMode) }}
         className="cursor-pointer"
       >
         <line
@@ -298,7 +415,7 @@ export function renderGarmentNode(
           x2={x + w}
           y2={y + h}
           stroke={stroke}
-          strokeWidth={strokeWidth}
+          strokeWidth={Math.max(strokeWidth, 3)}
           strokeDasharray={
             dashArray ?? (sh.kind === "stitch" ? "4 3" : undefined)
           }
@@ -311,6 +428,7 @@ export function renderGarmentNode(
             fontSize={9}
             fontWeight={700}
             textAnchor="middle"
+            pointerEvents="none"
           >
             {sh.text}
           </text>
@@ -325,10 +443,14 @@ export function renderGarmentNode(
     return (
       <g
         key={sh.id}
+        clipPath={sh.clipToShapeId ? `url(#clip-${sh.clipToShapeId})` : undefined}
         transform={rotAttr}
+        pointerEvents="all"
         onPointerDown={(e) => onDown(e, sh)}
         onDoubleClick={(e) => onDoubleClick(e, sh)}
+        onContextMenu={handleCtx}
         opacity={effectiveOpacity}
+        style={{ mixBlendMode: toCssBlendMode(sh.blendMode) }}
         className="cursor-pointer"
       >
         <line
@@ -362,6 +484,7 @@ export function renderGarmentNode(
           fill={stroke}
           fontSize={sh.fontSize ?? 11}
           fontWeight={600}
+          pointerEvents="none"
         >
           {label}
         </text>
@@ -386,9 +509,12 @@ export function renderGarmentNode(
       return (
         <g
           key={sh.id}
+          clipPath={sh.clipToShapeId ? `url(#clip-${sh.clipToShapeId})` : undefined}
           transform={rotAttr}
+          pointerEvents="all"
           onPointerDown={(e) => onDown(e, sh)}
           onDoubleClick={(e) => onDoubleClick(e, sh)}
+          onContextMenu={handleCtx}
           className="cursor-pointer"
         >
           <defs>
@@ -408,6 +534,7 @@ export function renderGarmentNode(
             fontWeight={700}
             letterSpacing={letterSpacing}
             opacity={effectiveOpacity}
+            style={{ mixBlendMode: toCssBlendMode(sh.blendMode) }}
           >
             <textPath href={`#${curvePathId}`} startOffset="50%" textAnchor="middle">
               {textContent}
@@ -420,9 +547,12 @@ export function renderGarmentNode(
     return (
       <g
         key={sh.id}
-        transform={`translate(${x}, ${y})${rotAttr ? ` ${rotAttr}` : ""}`}
+        clipPath={sh.clipToShapeId ? `url(#clip-${sh.clipToShapeId})` : undefined}
+        transform={`${rotAttr ? `${rotAttr} ` : ""}translate(${x}, ${y})`}
+        pointerEvents="all"
         onPointerDown={(e) => onDown(e, sh)}
         onDoubleClick={(e) => onDoubleClick(e, sh)}
+        onContextMenu={handleCtx}
         className="cursor-pointer"
       >
         <text
@@ -431,6 +561,7 @@ export function renderGarmentNode(
           fontWeight={600}
           letterSpacing={letterSpacing}
           opacity={effectiveOpacity}
+          style={{ mixBlendMode: toCssBlendMode(sh.blendMode) }}
         >
           {textContent}
         </text>
@@ -456,13 +587,21 @@ export function renderGarmentNode(
   return (
     <g
       key={sh.id}
+      clipPath={sh.clipToShapeId ? `url(#clip-${sh.clipToShapeId})` : undefined}
       transform={
         rotDeg
           ? `rotate(${rotDeg} ${bx + bw / 2} ${by + bh / 2})`
           : undefined
       }
+      pointerEvents="all"
     >
-      {patId && <FabricPatternDefs baseHex={patternBaseHex} kind={patternKind} />}
+      {patId && (
+        <FabricPatternDefs
+          baseHex={patternBaseHex}
+          kind={patternKind}
+          repeatConfig={styleOpts?.printRepeatConfig}
+        />
+      )}
       <rect
         x={bx}
         y={by}
@@ -475,8 +614,11 @@ export function renderGarmentNode(
         strokeWidth={strokeWidth}
         strokeDasharray={dashArray}
         opacity={effectiveOpacity}
+        style={{ mixBlendMode: toCssBlendMode(sh.blendMode) }}
+        pointerEvents="all"
         onPointerDown={(e) => onDown(e, sh)}
         onDoubleClick={(e) => onDoubleClick(e, sh)}
+        onContextMenu={handleCtx}
         className="cursor-pointer"
       />
       {sh.text && (
@@ -516,6 +658,21 @@ export function renderGarmentNode(
             SA {saCm}cm
           </text>
         </g>
+      )}
+      {sh.isClipMask && (
+        <rect
+          x={bx}
+          y={by}
+          width={bw}
+          height={bh}
+          rx={rx}
+          ry={rx}
+          fill="none"
+          stroke="#f59e0b"
+          strokeWidth={1.2}
+          strokeDasharray="4 3"
+          pointerEvents="none"
+        />
       )}
     </g>
   );

@@ -1,0 +1,567 @@
+﻿ALUGOSKETCH EXISTING TOOLS AUDIT - 12/03/2026 07:59:19
+====================================================
+
+FILE: C:\Fashion360\web\src\app\api\communication-sw\route.ts
+----------------------------------------------------
+  Line 58: sender_label: body.senderLabel || "AK (Founder & CEO)",
+
+FILE: C:\Fashion360\web\src\app\api\cxo-profit-funnel\route.ts
+----------------------------------------------------
+  Line 69: period_label: body.periodLabel || "2026-11",
+
+FILE: C:\Fashion360\web\src\components\command-center\commandCenterDepartments.ts
+----------------------------------------------------
+  Line 11: label: string;
+  Line 19: label: f360Label("SalesRetail"),
+  Line 69: label: "Design",
+  Line 113: label: "Product",
+  Line 157: label: f360Label("Sourcing"),
+  Line 207: label: f360Label("VendorManagement"),
+  Line 263: label: "Quality",
+  Line 295: label: "Warehouse",
+  Line 327: label: f360Label("PhygitalStore"),
+  Line 340: label: f360Label("CxoProfit"),
+  Line 366: label: f360Label("FinanceHrd"),
+  Line 404: label: "Communication",
+
+FILE: C:\Fashion360\web\src\components\command-center\commandCenterThemes.ts
+----------------------------------------------------
+  Line 10: label: string;
+  Line 23: label: "Ivory Linen (Light)",
+  Line 34: label: "Sandstone (Light)",
+  Line 45: label: "Obsidian Emerald (Dark)",
+  Line 56: label: "Midnight Slate (Dark)",
+
+FILE: C:\Fashion360\web\src\components\creative-studio\algosketch\AlgoSketchAlignBar.tsx
+----------------------------------------------------
+  Line 21: const ALIGN_BUTTONS: Array<{ mode: AlignMode; label: string }> = [
+  Line 22: { mode: "ALIGN_LEFT", label: "Align Left" },
+  Line 23: { mode: "ALIGN_CENTER_X", label: "Align Center H" },
+  Line 24: { mode: "ALIGN_RIGHT", label: "Align Right" },
+  Line 25: { mode: "ALIGN_TOP", label: "Align Top" },
+  Line 26: { mode: "ALIGN_MIDDLE_Y", label: "Align Middle V" },
+  Line 27: { mode: "ALIGN_BOTTOM", label: "Align Bottom" },
+  Line 38: const handleAlign = (mode: AlignMode, label: string) => {
+
+FILE: C:\Fashion360\web\src\components\creative-studio\algosketch\AlgoSketchCanvas.tsx
+----------------------------------------------------
+  Line 70: const PASSIVE_CLICK_TOOLS = new Set<SketchToolId>([
+  Line 299: { id: sliceId, label: `Slice ${slices.length + 1}`, x: pt.x, y: pt.y, w: 120, h: 80 },
+
+FILE: C:\Fashion360\web\src\components\creative-studio\algosketch\AlgoSketchControlBar.tsx
+----------------------------------------------------
+  Line 53: label: string;
+  Line 59: { id: "sw-none", label: "None (Transparent)", value: "none", isNone: true },
+  Line 60: { id: "sw-white", label: "Optic White", value: "#ffffff" },
+  Line 61: { id: "sw-silver", label: "Silver Mist", value: "#e2e8f0" },
+  Line 62: { id: "sw-slate", label: "Cool Slate", value: "#94a3b8" },
+  Line 63: { id: "sw-charcoal", label: "Charcoal", value: "#334155" },
+  Line 64: { id: "sw-black", label: "Jet Black", value: "#0f172a" },
+  Line 65: { id: "sw-coral", label: "Coral", value: "#fb7185" },
+  Line 66: { id: "sw-crimson", label: "Crimson Red", value: "#dc2626" },
+  Line 67: { id: "sw-amber", label: "Marigold Gold", value: "#f59e0b" },
+  Line 68: { id: "sw-butter", label: "Butter Yellow", value: "#fef08a" },
+  Line 69: { id: "sw-lime", label: "Fresh Lime", value: "#a3e635" },
+  Line 70: { id: "sw-emerald", label: "Emerald", value: "#10b981" },
+  Line 71: { id: "sw-forest", label: "Forest Olive", value: "#2f4538" },
+  Line 72: { id: "sw-teal", label: "Tiruppur Teal", value: "#0f766e" },
+  Line 73: { id: "sw-sky", label: "Sky Blue", value: "#38bdf8" },
+  Line 74: { id: "sw-cobalt", label: "Royal Cobalt", value: "#2563eb" },
+  Line 75: { id: "sw-navy", label: "Midnight Navy", value: "#1e3a8a" },
+  Line 76: { id: "sw-purple", label: "Royal Purple", value: "#a855f7" },
+  Line 77: { id: "sw-sand", label: "Oatmeal Ecru", value: "#e7dec8" },
+  Line 78: { id: "sw-cocoa", label: "Cocoa", value: "#78350f" },
+  Line 81: const PATTERN_PRESETS: Array<{ id: PatternKind; label: string }> = [
+  Line 82: { id: "none", label: "Solid" },
+  Line 83: { id: "stripes", label: "Stripes" },
+  Line 84: { id: "grid", label: "Grid" },
+  Line 85: { id: "dots", label: "Pin-Dot" },
+  Line 86: { id: "diagonal", label: "Twill" },
+  Line 91: label: string;
+  Line 93: { id: "SOLID_SEAM", label: "Seam" },
+  Line 94: { id: "SINGLE_NEEDLE", label: "1-Needle" },
+  Line 95: { id: "TWIN_NEEDLE", label: "Twin" },
+  Line 96: { id: "CHAINSTITCH", label: "Chain" },
+  Line 97: { id: "ZIG_ZAG", label: "ZigZag" },
+  Line 101: const BOOLEAN_OPS: Array<{ id: BooleanOp; label: string }> = [
+  Line 102: { id: "UNION", label: "Unite" },
+  Line 103: { id: "SUBTRACT", label: "Minus Front" },
+  Line 104: { id: "INTERSECT", label: "Intersect" },
+  Line 105: { id: "DIVIDE", label: "Divide" },
+  Line 108: const ARTBOARD_PRESETS: Array<{ label: string; width: number; height: number }> = [
+  Line 109: { label: "1120×620", width: 1120, height: 620 },
+  Line 110: { label: "1280×720", width: 1280, height: 720 },
+  Line 111: { label: "1440×900", width: 1440, height: 900 },
+
+FILE: C:\Fashion360\web\src\components\creative-studio\algosketch\AlgoSketchHomeModal.tsx
+----------------------------------------------------
+  Line 24: updatedLabel: string;
+  Line 105: updatedLabel: "Saved in F:\\AlgowearStudio\\exports\\AW-SS27-PL01",
+  Line 113: updatedLabel: "Front + Back Flat | 12mm SA",
+  Line 121: updatedLabel: "POM Spec + Grading Ready",
+
+FILE: C:\Fashion360\web\src\components\creative-studio\algosketch\AlgoSketchMainToolBar.tsx
+----------------------------------------------------
+  Line 30: const CORE_TOOLS: Array<{ id: SketchToolId; label: string; shortcut?: string }> = [
+  Line 31: { id: "select", label: "Select", shortcut: "V" },
+  Line 32: { id: "direct_select", label: "Direct", shortcut: "A" },
+  Line 33: { id: "group_select", label: "Group" },
+  Line 34: { id: "magic_wand_select", label: "Wand", shortcut: "Y" },
+  Line 35: { id: "lasso_select", label: "Lasso", shortcut: "Q" },
+  Line 36: { id: "pen", label: "Pen", shortcut: "P" },
+  Line 37: { id: "convert_anchor", label: "Convert" },
+  Line 38: { id: "pencil", label: "Pencil", shortcut: "N" },
+  Line 39: { id: "line", label: "Line" },
+  Line 40: { id: "rounded_rect", label: "RoundRect", shortcut: "M" },
+  Line 41: { id: "ellipse", label: "Ellipse", shortcut: "L" },
+  Line 42: { id: "polygon", label: "Poly", shortcut: "G" },
+  Line 43: { id: "star", label: "Star" },
+  Line 44: { id: "spiral", label: "Spiral" },
+  Line 45: { id: "rotate", label: "Rotate", shortcut: "R" },
+  Line 46: { id: "scale", label: "Scale", shortcut: "S" },
+  Line 47: { id: "shear", label: "Shear" },
+  Line 48: { id: "free_transform", label: "Transform", shortcut: "E" },
+  Line 49: { id: "shape_builder", label: "Merge" },
+  Line 50: { id: "join", label: "Join" },
+  Line 51: { id: "knife", label: "Knife" },
+  Line 52: { id: "scissors", label: "Scissors", shortcut: "C" },
+  Line 53: { id: "eyedropper", label: "Eyedropper", shortcut: "I" },
+  Line 54: { id: "gradient_mesh", label: "Gradient", shortcut: "G" },
+  Line 55: { id: "pan", label: "Pan", shortcut: "H" },
+  Line 56: { id: "zoom", label: "Zoom", shortcut: "Z" },
+
+FILE: C:\Fashion360\web\src\components\creative-studio\algosketch\AlgoSketchRightDock.tsx
+----------------------------------------------------
+  Line 238: { id: "PROPERTIES", label: "Props" },
+  Line 239: { id: "LAYERS", label: `Layers (${resolvedLayers.length})` },
+  Line 240: { id: "SWATCHES", label: "Swatch" },
+  Line 241: { id: "POM_TECH", label: "POM" },
+  Line 242: ] as Array<{ id: DockTab; label: string }>
+  Line 469: { dir: "BRING_TO_FRONT", label: "Front" },
+  Line 470: { dir: "BRING_FORWARD", label: "Fwd" },
+  Line 471: { dir: "SEND_BACKWARD", label: "Back" },
+  Line 472: { dir: "SEND_TO_BACK", label: "Bottom" },
+  Line 473: ] as Array<{ dir: ArrangeDirection; label: string }>
+
+FILE: C:\Fashion360\web\src\components\creative-studio\algosketch\AlgoSketchSliceOverlay.tsx
+----------------------------------------------------
+  Line 7: label: string;
+
+FILE: C:\Fashion360\web\src\components\creative-studio\algosketch\AlgoSketchStitchSwatchBar.tsx
+----------------------------------------------------
+  Line 53: label: formattedLabel,
+
+FILE: C:\Fashion360\web\src\components\creative-studio\algosketch\AlgoSketchToolRail.tsx
+----------------------------------------------------
+  Line 28: function toolBadgeText(id: SketchToolId, label: string): string {
+  Line 92: const visibleTools = useMemo(() => {
+
+FILE: C:\Fashion360\web\src\components\creative-studio\algosketch\artboardExtendedOps.ts
+----------------------------------------------------
+  Line 62: ab.id === artboardId ? { ...ab, label: clean } : ab
+  Line 85: label: `${source.label} Copy`,
+
+FILE: C:\Fashion360\web\src\components\creative-studio\algosketch\artboardManagerOps.ts
+----------------------------------------------------
+  Line 35: label: string;
+  Line 44: label: "Apparel Flat Sheet (1120x620)",
+  Line 52: label: "Tech Pack Spec Sheet (842x1191)",
+  Line 60: label: "Lookbook / Social Card (900x1200)",
+  Line 68: label: "Buyer Line Sheet (1440x900)",
+  Line 76: label: "Logo & Trim Icon Grid (800x800)",
+  Line 136: label:
+  Line 176: label: (label ?? "").trim() || `Artboard ${nextIndex}`,
+  Line 225: label: `${source.label} Copy`,
+  Line 247: newLabel: string
+  Line 252: ab.id === targetId ? { ...ab, label: clean } : ab
+
+FILE: C:\Fashion360\web\src\components\creative-studio\algosketch\clipboardAndSelectionOps.ts
+----------------------------------------------------
+  Line 13: label: string;
+
+FILE: C:\Fashion360\web\src\components\creative-studio\algosketch\imageToSilhouetteOps.ts
+----------------------------------------------------
+  Line 96: shapeLabel: string,
+
+FILE: C:\Fashion360\web\src\components\creative-studio\algosketch\patternFillAndBrushes.tsx
+----------------------------------------------------
+  Line 180: case "SINGLE_NEEDLE":
+  Line 182: case "TWIN_NEEDLE":
+  Line 184: case "CHAINSTITCH":
+  Line 186: case "ZIG_ZAG":
+  Line 188: case "SOLID_SEAM":
+
+FILE: C:\Fashion360\web\src\components\creative-studio\algosketch\shellToolActions.ts
+----------------------------------------------------
+  Line 35: label: string;
+  Line 48: label: "4-Hole Button (18L)",
+  Line 56: label: "Coil Zipper Track",
+  Line 65: label: "Woven Drawcord",
+  Line 74: label: "1x1 Rib Knit Band",
+  Line 83: label: "Main Neck Woven Label",
+  Line 92: label: "Wash & Care Label",
+  Line 101: label: "Chest Embroidery Badge",
+  Line 111: label: "Fabric Swatch Chip",
+  Line 120: label: "POM Callout Pin",
+  Line 129: label: "Grade Rule (+1.5cm)",
+  Line 138: label: "Size Spec Pin (S–XXL)",
+  Line 147: label: "QC Tolerance (±0.5cm)",
+
+FILE: C:\Fashion360\web\src\components\creative-studio\algosketch\SilhouetteStudioShell.tsx
+----------------------------------------------------
+  Line 141: label: string;
+  Line 537: label: boardLabel,
+  Line 639: label:
+  Line 834: label: `Set ${savedSelections.length + 1} (${selectedIds.length})`,
+  Line 1203: label: cleanName,
+  Line 1235: sourceLabel: file.name,
+  Line 1294: sourceLabel: file.name,
+
+FILE: C:\Fashion360\web\src\components\creative-studio\algosketch\sketchTypes.ts
+----------------------------------------------------
+  Line 159: label: string;
+  Line 176: { id: "select", label: "Selection Tool", shortcut: "V", group: "SELECTION_TRANSFORM" },
+  Line 177: { id: "direct_select", label: "Direct Selection", shortcut: "A", group: "SELECTION_TRANSFORM" },
+  Line 178: { id: "group_select", label: "Group Selection", group: "SELECTION_TRANSFORM" },
+  Line 179: { id: "lasso_select", label: "Lasso Selection", shortcut: "Q", group: "SELECTION_TRANSFORM" },
+  Line 180: { id: "magic_wand_select", label: "Magic Wand", shortcut: "Y", group: "SELECTION_TRANSFORM" },
+  Line 181: { id: "rotate", label: "Rotate Tool", shortcut: "R", group: "SELECTION_TRANSFORM" },
+  Line 182: { id: "reflect_copy", label: "Reflect & Mirror Copy", shortcut: "O", group: "SELECTION_TRANSFORM" },
+  Line 183: { id: "scale", label: "Scale Tool", shortcut: "S", group: "SELECTION_TRANSFORM" },
+  Line 184: { id: "shear", label: "Shear / Skew Tool", group: "SELECTION_TRANSFORM" },
+  Line 185: { id: "reshape", label: "Reshape Curve", group: "SELECTION_TRANSFORM" },
+  Line 186: { id: "free_transform", label: "Free Transform", shortcut: "E", group: "SELECTION_TRANSFORM" },
+  Line 187: { id: "puppet_warp", label: "Drape Warp Pin", group: "SELECTION_TRANSFORM" },
+  Line 188: { id: "transform_again", label: "Transform Again", group: "SELECTION_TRANSFORM" },
+  Line 189: { id: "align_left", label: "Align Left Edge", group: "SELECTION_TRANSFORM" },
+  Line 190: { id: "align_center", label: "Align Center Axis", group: "SELECTION_TRANSFORM" },
+  Line 191: { id: "distribute_spacing", label: "Distribute Spacing", group: "SELECTION_TRANSFORM" },
+  Line 194: { id: "pen", label: "Pen / Bezier Tool", shortcut: "P", group: "VECTOR_CURVES" },
+  Line 195: { id: "add_anchor", label: "Add Anchor Point", shortcut: "+", group: "VECTOR_CURVES" },
+  Line 196: { id: "delete_anchor", label: "Delete Anchor Point", shortcut: "-", group: "VECTOR_CURVES" },
+  Line 197: { id: "convert_anchor", label: "Convert Anchor Point", shortcut: "C", group: "VECTOR_CURVES" },
+  Line 198: { id: "curvature", label: "Curvature Pen", group: "VECTOR_CURVES" },
+  Line 199: { id: "pencil", label: "Freehand Pencil", shortcut: "N", group: "VECTOR_CURVES" },
+  Line 200: { id: "smooth", label: "Smooth Curve", group: "VECTOR_CURVES" },
+  Line 201: { id: "path_eraser", label: "Path Eraser", group: "VECTOR_CURVES" },
+  Line 202: { id: "scissors", label: "Scissors Cut", group: "VECTOR_CURVES" },
+  Line 203: { id: "knife", label: "Pattern Knife", group: "VECTOR_CURVES" },
+  Line 204: { id: "join", label: "Join Endpoints", group: "VECTOR_CURVES" },
+  Line 205: { id: "line", label: "Line Segment", shortcut: "\\", group: "VECTOR_CURVES" },
+  Line 206: { id: "arc", label: "Arc Segment", group: "VECTOR_CURVES" },
+  Line 207: { id: "spiral", label: "Spiral / Curl", group: "VECTOR_CURVES" },
+  Line 208: { id: "polar_grid", label: "Radial Guide Grid", group: "VECTOR_CURVES" },
+  Line 209: { id: "rectangular_grid", label: "Spec Grid", group: "VECTOR_CURVES" },
+  Line 210: { id: "width_tool", label: "Stroke Width Tool", shortcut: "W", group: "VECTOR_CURVES" },
+  Line 211: { id: "shape_builder", label: "Shape Builder", group: "VECTOR_CURVES" },
+  Line 214: { id: "rect", label: "Rectangle Block", shortcut: "M", group: "GARMENT_BLOCKS" },
+  Line 215: { id: "rounded_rect", label: "Rounded Block", group: "GARMENT_BLOCKS" },
+  Line 216: { id: "ellipse", label: "Ellipse / Armhole", shortcut: "L", group: "GARMENT_BLOCKS" },
+  Line 217: { id: "polygon", label: "Polygon Panel", group: "GARMENT_BLOCKS" },
+  Line 218: { id: "star", label: "Motif Star", group: "GARMENT_BLOCKS" },
+  Line 221: { id: "stitch", label: "Stitch Line Tool", group: "SEAM_STITCH_PATTERN" },
+  Line 222: { id: "single_needle_stitch", label: "1-Needle Lockstitch", group: "SEAM_STITCH_PATTERN" },
+  Line 223: { id: "twin_needle_stitch", label: "Twin-Needle Coverstitch", group: "SEAM_STITCH_PATTERN" },
+  Line 224: { id: "coverstitch_hem", label: "Hem Coverstitch", group: "SEAM_STITCH_PATTERN" },
+  Line 225: { id: "chainstitch_seam", label: "Chainstitch Seam", group: "SEAM_STITCH_PATTERN" },
+  Line 226: { id: "zigzag_seam", label: "Zig-Zag Stitch", group: "SEAM_STITCH_PATTERN" },
+  Line 227: { id: "overlock_edge", label: "Overlock / Serger Edge", group: "SEAM_STITCH_PATTERN" },
+  Line 228: { id: "seam_allowance", label: "Seam Allowance Offset", group: "SEAM_STITCH_PATTERN" },
+  Line 229: { id: "seam_tap", label: "Seam Tape Line", group: "SEAM_STITCH_PATTERN" },
+  Line 230: { id: "grainline", label: "Grainline Arrow", group: "SEAM_STITCH_PATTERN" },
+  Line 231: { id: "fold_line", label: "On-Fold Line", group: "SEAM_STITCH_PATTERN" },
+  Line 232: { id: "center_front_axis", label: "Center Front (CF) Line", group: "SEAM_STITCH_PATTERN" },
+  Line 233: { id: "center_back_axis", label: "Center Back (CB) Line", group: "SEAM_STITCH_PATTERN" },
+  Line 234: { id: "notch", label: "Pattern Notch Mark", group: "SEAM_STITCH_PATTERN" },
+  Line 235: { id: "dart_draft", label: "Dart Draft Tool", group: "SEAM_STITCH_PATTERN" },
+  Line 236: { id: "pleat_draft", label: "Pleat Draft Tool", group: "SEAM_STITCH_PATTERN" },
+  Line 237: { id: "gather_line", label: "Gather / Shirr Line", group: "SEAM_STITCH_PATTERN" },
+  Line 238: { id: "walk_seam", label: "Walk Seam Check", group: "SEAM_STITCH_PATTERN" },
+  Line 239: { id: "true_corner", label: "True Corner Blend", group: "SEAM_STITCH_PATTERN" },
+  Line 240: { id: "unfold_symmetry", label: "Unfold Symmetry", group: "SEAM_STITCH_PATTERN" },
+  Line 243: { id: "eyedropper", label: "Eyedropper Color", shortcut: "I", group: "TRIM_ARTWORK_COLOR" },
+  Line 244: { id: "live_paint", label: "Live Swatch Fill", shortcut: "K", group: "TRIM_ARTWORK_COLOR" },
+  Line 245: { id: "live_paint_bucket", label: "Fill Bucket", group: "TRIM_ARTWORK_COLOR" },
+  Line 246: { id: "gradient_mesh", label: "Wash / Dye Shading", shortcut: "U", group: "TRIM_ARTWORK_COLOR" },
+  Line 247: { id: "swatch_stamp", label: "Stamp Pantone Swatch", group: "TRIM_ARTWORK_COLOR" },
+  Line 248: { id: "button_trim", label: "Button Trim Marker", group: "TRIM_ARTWORK_COLOR" },
+  Line 249: { id: "zipper_trim", label: "Zipper / Placket Trim", group: "TRIM_ARTWORK_COLOR" },
+  Line 250: { id: "drawcord_trim", label: "Drawcord / Aglet Trim", group: "TRIM_ARTWORK_COLOR" },
+  Line 251: { id: "rib_trim_line", label: "Rib Trim Spec", group: "TRIM_ARTWORK_COLOR" },
+  Line 252: { id: "woven_label_tag", label: "Main Woven Label", group: "TRIM_ARTWORK_COLOR" },
+  Line 253: { id: "care_label_tag", label: "Wash / Care Label", group: "TRIM_ARTWORK_COLOR" },
+  Line 254: { id: "chest_print_box", label: "Chest Print Placement", group: "TRIM_ARTWORK_COLOR" },
+  Line 255: { id: "back_print_box", label: "Back Print Placement", group: "TRIM_ARTWORK_COLOR" },
+  Line 256: { id: "sleeve_print_box", label: "Sleeve Print Placement", group: "TRIM_ARTWORK_COLOR" },
+  Line 257: { id: "embroidery_badge", label: "Embroidery Crest / Badge", group: "TRIM_ARTWORK_COLOR" },
+  Line 258: { id: "colorway_swap", label: "Colorway Swap", group: "TRIM_ARTWORK_COLOR" },
+  Line 261: { id: "dimension_pom", label: "POM Dimension Line", group: "POM_GRADING" },
+  Line 262: { id: "type", label: "Spec Callout Text", shortcut: "T", group: "POM_GRADING" },
+  Line 263: { id: "vertical_type", label: "Vertical Label Text", group: "POM_GRADING" },
+  Line 264: { id: "area_type", label: "Spec Note Box", group: "POM_GRADING" },
+  Line 265: { id: "path_type", label: "Curve Note Text", group: "POM_GRADING" },
+  Line 266: { id: "pom_callout_arrow", label: "POM Leader Arrow", group: "POM_GRADING" },
+  Line 267: { id: "tolerance_badge", label: "Tolerance (+/-) Tag", group: "POM_GRADING" },
+  Line 268: { id: "grade_rule_point", label: "Grade Rule Anchor", group: "POM_GRADING" },
+  Line 269: { id: "size_table_pin", label: "Size Spec Pin", group: "POM_GRADING" },
+  Line 272: { id: "pan", label: "Pan Canvas", shortcut: "H", group: "VIEW_ARTBOARD" },
+  Line 273: { id: "zoom", label: "Zoom Canvas", shortcut: "Z", group: "VIEW_ARTBOARD" },
+  Line 274: { id: "artboard_tool", label: "Artboard Setup", shortcut: "Shift+O", group: "VIEW_ARTBOARD" },
+  Line 275: { id: "slice_tool", label: "Detail Callout Crop", shortcut: "Shift+K", group: "VIEW_ARTBOARD" },
+  Line 276: { id: "measure_tool", label: "Ruler Distance Check", group: "VIEW_ARTBOARD" },
+  Line 277: { id: "snap_toggle", label: "Grid Snap Toggle", group: "VIEW_ARTBOARD" },
+  Line 278: { id: "mirror_toggle", label: "Mirror Axis Toggle", group: "VIEW_ARTBOARD" },
+  Line 279: { id: "callout_pin", label: "Technical Note Pin", group: "VIEW_ARTBOARD" },
+  Line 347: label: string;
+  Line 426: label: "Front Flat",
+  Line 434: label: "Back Flat",
+  Line 442: label: "Detail & Trim Callouts",
+
+FILE: C:\Fashion360\web\src\components\creative-studio\algosketch\smartAlignAndShapeOps.ts
+----------------------------------------------------
+  Line 23: label: string;
+  Line 47: const xCandidates: Array<{ pos: number; label: string }> = [
+  Line 48: { pos: artboardWidth / 2, label: "Board Center X" },
+  Line 50: const yCandidates: Array<{ pos: number; label: string }> = [
+  Line 51: { pos: artboardHeight / 2, label: "Board Center Y" },
+  Line 58: { pos: b.x, label: `${sh.name} Left` },
+  Line 59: { pos: b.x + b.w / 2, label: `${sh.name} Center X` },
+  Line 60: { pos: b.x + b.w, label: `${sh.name} Right` }
+  Line 63: { pos: b.y, label: `${sh.name} Top` },
+  Line 64: { pos: b.y + b.h / 2, label: `${sh.name} Center Y` },
+  Line 65: { pos: b.y + b.h, label: `${sh.name} Bottom` }
+  Line 75: guides.push({ axis: "X", pos: Math.round(c.pos), label: c.label });
+  Line 85: guides.push({ axis: "Y", pos: Math.round(c.pos), label: c.label });
+  Line 115: case "ALIGN_LEFT":
+  Line 117: case "ALIGN_CENTER_H":
+  Line 119: case "ALIGN_RIGHT":
+  Line 121: case "ALIGN_TOP":
+  Line 123: case "ALIGN_MIDDLE_V":
+  Line 125: case "ALIGN_BOTTOM":
+
+FILE: C:\Fashion360\web\src\components\creative-studio\algosketch\smartSnappingOps.ts
+----------------------------------------------------
+  Line 34: label: string;
+  Line 36: const out: Array<{ point: Point2D; label: string }> = [];
+  Line 44: { point: { x: x + w / 2, y }, label: `${sh.name} Top Mid` },
+  Line 45: { point: { x: x + w / 2, y: y + h }, label: `${sh.name} Bottom Mid` },
+  Line 46: { point: { x, y: y + h / 2 }, label: `${sh.name} Left Mid` },
+  Line 47: { point: { x: x + w, y: y + h / 2 }, label: `${sh.name} Right Mid` },
+  Line 48: { point: { x: x + w / 2, y: y + h / 2 }, label: `${sh.name} Center` }
+
+FILE: C:\Fashion360\web\src\components\creative-studio\algosketch\turntablePreviewOps.ts
+----------------------------------------------------
+  Line 14: label: string;
+  Line 26: label: string;
+  Line 32: label: "Inter Sans",
+  Line 39: label: "JetBrains Mono",
+  Line 46: label: "Algowear Label Grotesk",
+  Line 53: label: "Lookbook Serif",
+  Line 60: label: "Capsule Display Bold",
+  Line 71: case "THREE_QUARTER_LEFT_30":
+  Line 78: label: "3/4 Left (-30 deg)",
+  Line 80: case "SIDE_PROFILE_90":
+  Line 87: label: "Side Profile (90 deg)",
+  Line 89: case "THREE_QUARTER_RIGHT_330":
+  Line 96: label: "3/4 Right (+30 deg)",
+  Line 98: case "BACK_180":
+  Line 105: label: "Back View (180 deg)",
+  Line 107: case "FRONT_0":
+  Line 115: label: "Front Flat (0 deg)",
+
+FILE: C:\Fashion360\web\src\components\creative-studio\algosketch\typographyAndBrandOps.ts
+----------------------------------------------------
+  Line 83: label: `${cleanTitle} (${side}x${side})`,
+  Line 109: case "UPPERCASE":
+  Line 111: case "LOWERCASE":
+  Line 113: case "TITLE_CASE":
+  Line 117: case "AS_IS":
+
+FILE: C:\Fashion360\web\src\components\creative-studio\AlgoDrapeStudio.tsx
+----------------------------------------------------
+  Line 72: const filteredTools = useMemo(() => {
+
+FILE: C:\Fashion360\web\src\components\creative-studio\AlgoLineStudio.tsx
+----------------------------------------------------
+  Line 78: const filteredTools = useMemo(() => {
+  Line 225: { id: "linesheet", label: "Buyer Linesheet" },
+  Line 226: { id: "lookbook", label: "Seasonal Lookbook" },
+  Line 227: { id: "quick-card", label: "Quick Promo Card" },
+  Line 228: { id: "factory-brief", label: "Tiruppur Factory Brief" },
+  Line 229: { id: "qr-card", label: "QR Quick Card" },
+  Line 230: ] as { id: FolioMode; label: string }[]
+
+FILE: C:\Fashion360\web\src\components\creative-studio\AlgoReelStudio.tsx
+----------------------------------------------------
+  Line 56: const filteredTools = useMemo(() => {
+
+FILE: C:\Fashion360\web\src\components\creative-studio\AlgoSketchStudio.tsx
+----------------------------------------------------
+  Line 114: label: string;
+  Line 119: { id: "select", label: "Select / Move", key: "V" },
+  Line 120: { id: "pen", label: "Pen Path", key: "P" },
+  Line 121: { id: "bezier", label: "Bezier Curve", key: "B" },
+  Line 122: { id: "line", label: "Seam Line", key: "L" },
+  Line 123: { id: "topstitch", label: "Topstitch", key: "S" },
+  Line 124: { id: "rect", label: "Rectangle", key: "M" },
+  Line 125: { id: "ellipse", label: "Ellipse", key: "E" },
+  Line 126: { id: "poly", label: "Panel Poly", key: "G" },
+  Line 127: { id: "text", label: "POM Label", key: "T" },
+  Line 128: { id: "dimension", label: "POM Measure", key: "D" },
+  Line 129: { id: "scale", label: "Scale Block", key: "K" },
+  Line 130: { id: "rotate", label: "Rotate Block", key: "R" },
+  Line 131: { id: "offset", label: "Seam Offset", key: "O" },
+  Line 132: { id: "duplicate", label: "Duplicate SKU", key: "J" },
+  Line 133: { id: "eyedropper", label: "Eyedropper", key: "I" },
+  Line 134: { id: "eraser", label: "Eraser", key: "X" },
+  Line 135: { id: "pan", label: "Pan / Hand", key: "H" },
+  Line 145: { code: "KORA-001", name: "Select / Move", mappedTool: "select" },
+  Line 146: { code: "KORA-002", name: "Direct Anchor Nudge", mappedTool: "select" },
+  Line 147: { code: "KORA-003", name: "Pen Path", mappedTool: "pen" },
+  Line 148: { code: "KORA-004", name: "Bezier Curve", mappedTool: "bezier" },
+  Line 149: { code: "KORA-005", name: "Seam Line", mappedTool: "line" },
+  Line 150: { code: "KORA-006", name: "Topstitch", mappedTool: "topstitch" },
+  Line 151: { code: "KORA-007", name: "Rectangle Block", mappedTool: "rect" },
+  Line 152: { code: "KORA-008", name: "Ellipse / Neckline", mappedTool: "ellipse" },
+  Line 153: { code: "KORA-009", name: "Panel Poly", mappedTool: "poly" },
+  Line 154: { code: "KORA-010", name: "POM Label", mappedTool: "text" },
+  Line 155: { code: "KORA-011", name: "POM Measure", mappedTool: "dimension" },
+  Line 156: { code: "KORA-012", name: "Scale Block", mappedTool: "scale" },
+  Line 157: { code: "KORA-013", name: "Rotate Block", mappedTool: "rotate" },
+  Line 158: { code: "KORA-014", name: "Seam Offset", mappedTool: "offset" },
+  Line 159: { code: "KORA-015", name: "Duplicate SKU", mappedTool: "duplicate" },
+  Line 160: { code: "KORA-016", name: "Eyedropper Swatch", mappedTool: "eyedropper" },
+  Line 161: { code: "KORA-017", name: "Eraser / Trim", mappedTool: "eraser" },
+  Line 162: { code: "KORA-018", name: "Pan / Hand", mappedTool: "pan" },
+  Line 254: const KORA_ICON_LIST: Array<{ code: string; name: string; iconId: VectorTool }> = KORA_CATALOG.map((item, idx) => ({
+  Line 610: const label: VectorShape = {
+  Line 657: name: `${tool.toUpperCase()} ${shapes.length + 1}`,
+  Line 739: const spawnDesignerToolShape = (toolId: string, label?: string) => {
+
+FILE: C:\Fashion360\web\src\components\creative-studio\algoSpecCatalog.ts
+----------------------------------------------------
+  Line 10: { code: "ALGO-001", name: "Select / Move", mappedTool: "select" },
+  Line 11: { code: "ALGO-002", name: "Direct Anchor Nudge", mappedTool: "select" },
+  Line 12: { code: "ALGO-003", name: "Pen Path", mappedTool: "pen" },
+  Line 13: { code: "ALGO-004", name: "Bezier Curve", mappedTool: "bezier" },
+  Line 14: { code: "ALGO-005", name: "Seam Line", mappedTool: "line" },
+  Line 15: { code: "ALGO-006", name: "Topstitch", mappedTool: "topstitch" },
+  Line 16: { code: "ALGO-007", name: "Rectangle Block", mappedTool: "rect" },
+  Line 17: { code: "ALGO-008", name: "Ellipse / Neckline", mappedTool: "ellipse" },
+  Line 18: { code: "ALGO-009", name: "Panel Poly", mappedTool: "poly" },
+  Line 19: { code: "ALGO-010", name: "POM Label", mappedTool: "text" },
+  Line 20: { code: "ALGO-011", name: "POM Measure", mappedTool: "dimension" },
+  Line 21: { code: "ALGO-012", name: "Scale Block", mappedTool: "scale" },
+  Line 22: { code: "ALGO-013", name: "Rotate Block", mappedTool: "rotate" },
+  Line 23: { code: "ALGO-014", name: "Seam Offset", mappedTool: "offset" },
+  Line 24: { code: "ALGO-015", name: "Duplicate SKU", mappedTool: "duplicate" },
+  Line 25: { code: "ALGO-016", name: "Eyedropper Swatch", mappedTool: "eyedropper" },
+  Line 26: { code: "ALGO-017", name: "Eraser / Trim", mappedTool: "eraser" },
+  Line 27: { code: "ALGO-018", name: "Pan / Hand", mappedTool: "pan" },
+
+FILE: C:\Fashion360\web\src\components\creative-studio\AlgoSwatchStudio.tsx
+----------------------------------------------------
+  Line 47: const filteredTools = useMemo(() => {
+
+FILE: C:\Fashion360\web\src\components\creative-studio\AlgoVellumStudio.tsx
+----------------------------------------------------
+  Line 73: { id: "7", part: "1A", name: "Measure Tool", detail: "Measure linear distances, perimeters and areas on CAD/pattern PDFs", enabled: true },
+  Line 137: { id: "65", part: "4", name: "Downstream Pipeline Handoff", detail: "Push verified spec packets to sampling, costing or workflow tools", enabled: true },
+  Line 147: const part1ATools = tools.filter((t) => t.part === "1A");
+  Line 148: const part1BTools = tools.filter((t) => t.part === "1B");
+  Line 149: const part1CTools = tools.filter((t) => t.part === "1C");
+  Line 150: const part1DTools = tools.filter((t) => t.part === "1D");
+  Line 151: const part2Tools = tools.filter((t) => t.part === "2");
+  Line 152: const part3Tools = tools.filter((t) => t.part === "3");
+  Line 153: const part4Tools = tools.filter((t) => t.part === "4");
+
+FILE: C:\Fashion360\web\src\components\creative-studio\vectorShapeRenderer.tsx
+----------------------------------------------------
+  Line 8: label: string;
+  Line 13: { id: "select", label: "Select / Move", key: "V" },
+  Line 14: { id: "pen", label: "Pen Path", key: "P" },
+  Line 15: { id: "bezier", label: "Bezier Curve", key: "B" },
+  Line 16: { id: "line", label: "Seam Line", key: "L" },
+  Line 17: { id: "topstitch", label: "Topstitch", key: "S" },
+  Line 18: { id: "rect", label: "Rectangle", key: "M" },
+  Line 19: { id: "ellipse", label: "Ellipse", key: "E" },
+  Line 20: { id: "poly", label: "Panel Poly", key: "G" },
+  Line 21: { id: "text", label: "POM Label", key: "T" },
+  Line 22: { id: "dimension", label: "POM Measure", key: "D" },
+  Line 23: { id: "scale", label: "Scale Block", key: "K" },
+  Line 24: { id: "rotate", label: "Rotate Block", key: "R" },
+  Line 25: { id: "offset", label: "Seam Offset", key: "O" },
+  Line 26: { id: "duplicate", label: "Duplicate SKU", key: "J" },
+  Line 27: { id: "eyedropper", label: "Eyedropper", key: "I" },
+  Line 28: { id: "eraser", label: "Eraser", key: "X" },
+  Line 29: { id: "pan", label: "Pan / Hand", key: "H" },
+
+FILE: C:\Fashion360\web\src\components\factory-ops\FactoryOperationUi.tsx
+----------------------------------------------------
+  Line 303: label: "RED — Breach Risk (<95.5% vs -5% Floor)",
+  Line 309: label: "AMBER — Early Sourcing Replenishment (<97.0%)",
+  Line 314: label: "GREEN — Within +/-5% PO Tolerance",
+
+FILE: C:\Fashion360\web\src\components\Toffee\ToffeeDepartmentPopup.tsx
+----------------------------------------------------
+  Line 24: departmentLabel: string;
+
+FILE: C:\Fashion360\web\src\components\CxoProfitProtectionUi.tsx
+----------------------------------------------------
+  Line 12: period_label: string;
+
+FILE: C:\Fashion360\web\src\components\DynamicStrReplenishmentUi.tsx
+----------------------------------------------------
+  Line 17: size_label: string | null;
+  Line 112: case 'fast_seller_replenish':
+  Line 114: case 'level_1_markdown_15pct':
+  Line 116: case 'level_2_liquidation_35pct':
+
+FILE: C:\Fashion360\web\src\components\Fashion360CommandCenter.tsx
+----------------------------------------------------
+  Line 38: label: string;
+  Line 51: label: "Ivory Linen (Light)",
+  Line 62: label: "Sandstone (Light)",
+  Line 73: label: "Obsidian Emerald (Dark)",
+  Line 84: label: "Midnight Slate (Dark)",
+  Line 103: label: string;
+  Line 111: label: f360Label("SalesRetail"),
+  Line 126: label: "Design",
+  Line 140: label: "Product",
+  Line 154: label: f360Label("Sourcing"),
+  Line 169: label: f360Label("VendorManagement"),
+  Line 185: label: "Quality",
+  Line 197: label: "Warehouse",
+  Line 209: label: f360Label("PhygitalStore"),
+  Line 217: label: f360Label("CxoProfit"),
+  Line 228: label: f360Label("FinanceHrd"),
+  Line 241: label: "Communication",
+
+FILE: C:\Fashion360\web\src\components\ToffeeFloorBriefPanel.tsx
+----------------------------------------------------
+  Line 7: const OPS_THEMES: Record<OpsThemeKey, { label: string; shell: string; panel: string; subpanel: string; border: string; text: string; muted: string; input: string }> = {
+  Line 9: label: "Midnight Dark",
+  Line 19: label: "Daylight Light",
+  Line 29: label: "Warm Studio",
+
+FILE: C:\Fashion360\web\src\lib\fashion360Labels.ts
+----------------------------------------------------
+  Line 55: WinnersStrLabel: "Winners (>=65% STR)",
+  Line 56: Level1MarkdownLabel: "Level 1 Markdown (15%)",
+  Line 57: Level2LiquidationLabel: "Level 2 Liquidation (35%)",
+  Line 58: MonitoringLabel: "Monitoring",
+
+FILE: C:\Fashion360\web\src\lib\fashion360Registry.ts
+----------------------------------------------------
+  Line 81: { id: "AlgoSketch", label: "AlgoSketch — Vector & Flat CAD", domain: "CAD & Pattern" },
+  Line 82: { id: "AlgoSwatch", label: "AlgoSwatch — Colorways & Lab-Dip Tone", domain: "Color & Lab-Dip" },
+  Line 83: { id: "AlgoLine", label: "AlgoLine — Linesheets & Capsule Decks", domain: "Linesheets" },
+  Line 84: { id: "AlgoDrape", label: "AlgoDrape — 3D Cloth & Material Sim", domain: "3D & Material" },
+  Line 85: { id: "AlgoReel", label: "AlgoReel — Catalog Reels & Motion", domain: "Video & Reels" },
+  Line 86: { id: "AlgoSpec", label: "AlgoSpec — Tech-Pack QA & E-Stamp", domain: "Specs & E-Sign" },
+  Line 87: { id: "ToffeeAI", label: "Toffee AI — Generative Design Co-Pilot", domain: "AI Co-Pilot" },
+  Line 88: { id: "AlgoHub", label: "AlgoHub — STR Telemetry & Vendor Sync", domain: "Orchestration" },
+
+FILE: C:\Fashion360\web\src\services\sewingMesService.ts
+----------------------------------------------------
+  Line 11: size_label: string | null;

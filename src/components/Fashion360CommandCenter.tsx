@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { AlgoSketchToolIcon } from "./algosketch/AlgoSketchIcons";
 import ToffeeDepartmentPopup from "@/components/Toffee/ToffeeDepartmentPopup";
@@ -44,6 +44,8 @@ interface DualTheme {
   accent: string;
   css: string;
 }
+
+const OPS_STORAGE_KEY = "fashion360_ops_session_v2";
 
 const DUAL_THEMES: Record<ThemeKey, DualTheme> = {
   ivory_linen: {
@@ -255,6 +257,7 @@ export default function Fashion360CommandCenter() {
   const [themeKey, setThemeKey] = useState<ThemeKey>("ivory_linen");
   const [organizationId, setOrganizationId] = useState<string>("");
   const [orgs, setOrgs] = useState<Array<{ id: string; name: string }>>([]);
+  const [hydrated, setHydrated] = useState<boolean>(false);
 
   useEffect(() => {
     fetch("/api/organizations")
@@ -268,6 +271,83 @@ export default function Fashion360CommandCenter() {
       })
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const urlDept = params.get("dept");
+      const urlTab = params.get("tab");
+      const rawSaved = window.localStorage.getItem(OPS_STORAGE_KEY);
+      const saved = rawSaved ? JSON.parse(rawSaved) : {};
+
+      const restoredPortal: PortalMode =
+        saved.portal === "FACTORY_ORG" ? "FACTORY_ORG" : "BRAND_ORG";
+      const allowedDepts =
+        restoredPortal === "FACTORY_ORG"
+          ? DEPARTMENTS.filter((item) => item.id !== "phygital_store")
+          : DEPARTMENTS;
+      const candidateDept = urlDept || saved.activeDept || "communication";
+      const validDept =
+        allowedDepts.find((d) => d.id === candidateDept)?.id || "communication";
+      const deptObj = allowedDepts.find((d) => d.id === validDept);
+      const validWorkflows = deptObj
+        ? (restoredPortal === "BRAND_ORG" ? deptObj.brandWorkflows : deptObj.factoryWorkflows)
+        : [];
+
+      let restoredTabs: string[] = [];
+      if (urlTab && validWorkflows.some((w) => w.title === urlTab)) {
+        restoredTabs = [urlTab];
+      } else if (
+        Array.isArray(saved.openTabs) &&
+        saved.openTabs.length > 0 &&
+        validWorkflows.some((w) => saved.openTabs.includes(w.title))
+      ) {
+        restoredTabs = saved.openTabs.filter((t: string) =>
+          validWorkflows.some((w) => w.title === t)
+        );
+      } else if (validWorkflows.length > 0) {
+        restoredTabs = [validWorkflows[0].title];
+      }
+
+      setPortal(restoredPortal);
+      setActiveDept(validDept);
+      setOpenTabs(restoredTabs);
+      if (
+        saved.themeKey === "ivory_linen" ||
+        saved.themeKey === "sandstone" ||
+        saved.themeKey === "obsidian_emerald" ||
+        saved.themeKey === "midnight_slate"
+      ) {
+        setThemeKey(saved.themeKey);
+      }
+    } catch {
+      // ignore parse errors
+    } finally {
+      setHydrated(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !hydrated) return;
+    try {
+      window.localStorage.setItem(
+        OPS_STORAGE_KEY,
+        JSON.stringify({ portal, activeDept, openTabs, themeKey })
+      );
+      const params = new URLSearchParams(window.location.search);
+      params.set("dept", activeDept);
+      if (openTabs[0]) {
+        params.set("tab", openTabs[0]);
+      } else {
+        params.delete("tab");
+      }
+      const nextUrl = `${window.location.pathname}?${params.toString()}`;
+      window.history.replaceState(null, "", nextUrl);
+    } catch {
+      // ignore storage/history errors
+    }
+  }, [portal, activeDept, openTabs, themeKey, hydrated]);
 
   const t = DUAL_THEMES[themeKey];
   const visibleDepartments =
@@ -316,6 +396,13 @@ export default function Fashion360CommandCenter() {
   }
 
   function toggleWorkflowTab(tabTitle: string) {
+    if (tabTitle === "Algo Creative Studio" && openTabs.includes(tabTitle)) {
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("algowear:back-to-hub"));
+      }
+      return;
+    }
+
     setOpenTabs((prev) => {
       if (prev.includes(tabTitle)) {
         return [];

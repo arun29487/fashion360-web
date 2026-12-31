@@ -78,7 +78,7 @@ export const OPS_DEPARTMENTS = [
 ] as const;
 
 export const STUDIO_MODULES = [
-  { id: "AlgoSketch", label: `${FASHION360_LABELS.AlgoKora} — Vector & Flat CAD`, domain: "CAD & Pattern" },
+  { id: "AlgoSketch", label: "AlgoSketch — Vector & Flat CAD", domain: "CAD & Pattern" },
   { id: "AlgoSwatch", label: "AlgoSwatch — Colorways & Lab-Dip Tone", domain: "Color & Lab-Dip" },
   { id: "AlgoLine", label: "AlgoLine — Linesheets & Capsule Decks", domain: "Linesheets" },
   { id: "AlgoDrape", label: "AlgoDrape — 3D Cloth & Material Sim", domain: "3D & Material" },
@@ -87,6 +87,3 @@ export const STUDIO_MODULES = [
   { id: "ToffeeAI", label: "Toffee AI — Generative Design Co-Pilot", domain: "AI Co-Pilot" },
   { id: "AlgoHub", label: "AlgoHub — STR Telemetry & Vendor Sync", domain: "Orchestration" },
 ] as const;
-
-
-

@@ -1,41 +1,967 @@
-﻿"use client";
+"use client";
 
-import { AlgoSketchToolIcon } from "../algosketch/AlgoSketchIcons";
-import { f360Label } from "../../lib/fashion360Labels";
-import React, { useEffect, useState } from "react";import AlgoLineStudio from "./AlgoLineStudio";import AlgoReelStudio from "./AlgoReelStudio";import AlgoSketchStudio from "./AlgoSketchStudio";import AlgoDrapeStudio from "./AlgoDrapeStudio";import AlgoSwatchStudio from "./AlgoSwatchStudio";import AlgoVellumStudio from "./AlgoVellumStudio";import {  PANTONE_LIBRARY,  STUDIO_MODULES,  STUDIO_STORAGE_KEY,  StudioId,  VectorShape,  saveToFDrive,} from "./studioTypes";const READY_STUDIOS = new Set<StudioId>([  "AlgoKora",  "AlgoTinta",  "AlgoFolio",  "AlgoSutra",  "AlgoKino","AlgoVellum",]);const LEFT_RAIL_ICONS: { id: string; label: string; targetStudio?: StudioId }[] = [  { id: "select", label: "Select (V)" },  { id: "direct", label: "Direct Select (A)" },  { id: "pen", label: "Pen / Bezier (P)" },  { id: "rect", label: "Rectangle (M)" },  { id: "ellipse", label: "Ellipse (L)" },  { id: "poly", label: "Polygon / Panel (G)" },  { id: "brush", label: "Brush / Stitch (B)" },  { id: "pencil", label: "Pencil / Seam (N)" },  { id: "eraser", label: "Eraser (X)" },  { id: "gradient", label: "Colorway / Swatch", targetStudio: "AlgoTinta" },  { id: "eyedrop", label: "Eyedropper (I)" },  { id: "blend", label: "3D / Drape", targetStudio: "AlgoSutra" },  { id: "slice", label: "Linesheet / Folio", targetStudio: "AlgoFolio" },  { id: "artboard", label: "Motion / Reel", targetStudio: "AlgoKino" },  { id: "measure", label: "POM Measure" },  { id: "type", label: "POM Label (T)" },  { id: "zoom", label: "Zoom (Z)" },  { id: "hand", label: "Pan (H)" },];type RightInspectorTab = "Properties" | "Layers" | "Libraries";export default function AlgoCreativeStudio({ isLightTheme = false }: { isLightTheme?: boolean }) {  const [activeApp, setActiveApp] = useState<StudioId | null>(null);  const [isMaximized, setIsMaximized] = useState<boolean>(false);  const [workspacePreset, setWorkspacePreset] = useState<string>("Essentials");  const [activeMenu, setActiveMenu] = useState<string | null>(null);  const [rightTab, setRightTab] = useState<RightInspectorTab>("Properties");  const [showWelcomeStage, setShowWelcomeStage] = useState<boolean>(false);  const [statusBanner, setStatusBanner] = useState<string>("");  const [styleCode, setStyleCode] = useState<string>("AW-SS27-PL01");  const [styleName, setStyleName] = useState<string>("240 GSM Supima Drop-Shoulder Tee");  const [buyerBrand, setBuyerBrand] = useState<string>("Roadster / House Capsule");  const [targetFobInr, setTargetFobInr] = useState<number>(245);  const [fabricSpec, setFabricSpec] = useState<string>("100% Combed Ring-Spun Cotton Jersey");  const [fabricGsm, setFabricGsm] = useState<number>(240);  const [shrinkage, setShrinkage] = useState<string>("3% Length / 3% Width");  const [shapes, setShapes] = useState<VectorShape[]>([]);
+import React, { useEffect, useRef, useState } from "react";
+import AlgoLineStudio from "./AlgoLineStudio";
+import AlgoReelStudio from "./AlgoReelStudio";
+import AlgoDrapeStudio from "./AlgoDrapeStudio";
+import AlgoSwatchStudio from "./AlgoSwatchStudio";
+import AlgoVellumStudio from "./AlgoVellumStudio";
+import AlgoSketchHelpModal, {
+  HelpModalTab,
+} from "./algosketch/AlgoSketchHelpModal";
+import SilhouetteStudioShell, {
+  ShellMenuCommand,
+} from "./algosketch/SilhouetteStudioShell";
+import { SketchToolId } from "./algosketch/sketchTypes";
+import {
+  STUDIO_MODULES,
+  STUDIO_STORAGE_KEY,
+  StudioId,
+  VectorShape,
+  saveToFDrive,
+} from "./studioTypes";
+
+const READY_STUDIOS = new Set<StudioId>([
+  "AlgoKora",
+  "AlgoTinta",
+  "AlgoFolio",
+  "AlgoSutra",
+  "AlgoKino",
+  "AlgoVellum",
+]);
+
+const MODULE_LABELS: Record<string, string> = {
+  AlgoKora: "AlgoSketch",
+  AlgoTinta: "AlgoSwatch",
+  AlgoFolio: "AlgoLine",
+  AlgoSutra: "AlgoDrape",
+  AlgoKino: "AlgoReel",
+  AlgoVellum: "AlgoSpec",
+  ToffeeAI: "Toffee AI",
+  AlgoNexus: "AlgoNexus",
+};
+
+type TopMenuKey =
+  | "file"
+  | "edit"
+  | "object"
+  | "type"
+  | "select"
+  | "view"
+  | "help";
+
+export default function AlgoCreativeStudio({
+  isLightTheme = false,
+}: {
+  isLightTheme?: boolean;
+}) {
+  const [activeApp, setActiveApp] = useState<StudioId | null>("AlgoKora");
+  const [isMaximized, setIsMaximized] = useState<boolean>(false);
+  const [statusBanner, setStatusBanner] = useState<string>("");
+  const [styleCode, setStyleCode] = useState<string>("AW-SS27-PL01");
+  const [styleName, setStyleName] = useState<string>(
+    "240 GSM Supima Drop-Shoulder Tee"
+  );
+  const [buyerBrand, setBuyerBrand] = useState<string>(
+    "Roadster / House Capsule"
+  );
+  const [targetFobInr, setTargetFobInr] = useState<number>(245);
+  const [fabricSpec, setFabricSpec] = useState<string>(
+    "100% Combed Ring-Spun Cotton Jersey"
+  );
+  const [fabricGsm, setFabricGsm] = useState<number>(240);
+  const [shrinkage, setShrinkage] = useState<string>("3% Length / 3% Width");
+  const [shapes, setShapes] = useState<VectorShape[]>([]);
+  const [openMenu, setOpenMenu] = useState<TopMenuKey | null>(null);
+  const [menuCommand, setMenuCommand] = useState<ShellMenuCommand | null>(null);
+  const [helpModalTab, setHelpModalTab] = useState<HelpModalTab | null>(null);
+
+  const menuBarRef = useRef<HTMLDivElement | null>(null);
+  const cmdCounterRef = useRef<number>(0);
+
+  const dispatchShellCommand = (
+    action: ShellMenuCommand["action"],
+    tool?: SketchToolId
+  ) => {
+    cmdCounterRef.current += 1;
+    setActiveApp("AlgoKora");
+    setMenuCommand({
+      id: cmdCounterRef.current,
+      action,
+      tool,
+    });
+  };
+
   useEffect(() => {
-    const h = () => { setActiveApp(null); setIsMaximized(false); };
-    window.addEventListener('algowear:back-to-hub', h);
-    return () => window.removeEventListener('algowear:back-to-hub', h);
-  }, []);  useEffect(() => {    try {      const raw = localStorage.getItem(STUDIO_STORAGE_KEY);      if (raw) {        const parsed = JSON.parse(raw);        if (Array.isArray(parsed.shapes)) setShapes(parsed.shapes);        if (parsed.styleCode) setStyleCode(parsed.styleCode);        if (parsed.styleName) setStyleName(parsed.styleName);      }    } catch {}  }, []);  useEffect(() => {    const onKeyDown = (e: KeyboardEvent) => {      if (e.key === "Escape" && isMaximized) {        setIsMaximized(false);        setActiveMenu(null);      }    };    window.addEventListener("keydown", onKeyDown);    return () => window.removeEventListener("keydown", onKeyDown);  }, [isMaximized]);  const handleCloseWithAutoSave = async () => {    try {      localStorage.setItem(        STUDIO_STORAGE_KEY,        JSON.stringify({ styleCode, styleName, shapes })      );    } catch {}    const closedLabel = activeApp || "Studio Hub";    setIsMaximized(false);    setActiveApp(null);    setShowWelcomeStage(false);    await saveToFDrive(      `${styleCode}_AutoSave.json`,      JSON.stringify(        {          styleCode,          styleName,          buyerBrand,          targetFobInr,          fabricSpec,          fabricGsm,          shrinkage,          shapes,          autoSavedFrom: closedLabel,          savedAt: new Date().toISOString(),        },        null,        2      ),      styleCode,      setStatusBanner    );  };  const handlePopOutNewBrowserTab = () => {    try {      localStorage.setItem(        STUDIO_STORAGE_KEY,        JSON.stringify({ styleCode, styleName, shapes })      );    } catch {}    window.open(window.location.href, "_blank", "noopener,noreferrer");  };  const currentModule = STUDIO_MODULES.find((m) => m.id === activeApp);  const shellClasses = isMaximized    ? "fixed inset-0 z-50 h-screen w-screen overflow-hidden bg-[#1e2126] text-[#e6e8ec] flex flex-col select-none"    : isLightTheme ? "p-5 space-y-4 rounded-xl bg-[#faf8f5] text-slate-900 border border-stone-300" : "p-5 space-y-4 rounded-xl bg-slate-950 text-slate-100 border border-slate-800";  return (    <div className={shellClasses}>      {/* Top IDE Menu Bar + Window Controls (when Maximized) */}      {isMaximized ? (        <div className="h-9 bg-[#181a1f] border-b border-[#2c3038] px-3 flex items-center justify-between gap-2 text-xs shrink-0">          <div className="flex items-center gap-3 overflow-x-auto">            <span className="font-bold text-amber-400 tracking-tight whitespace-nowrap">              VectorCraft / AlgoStudio            </span>            <div className="flex items-center gap-1">              {["File", "Edit", "Object", "Type", "Select", "Effect", "View", "Window", "Help"].map(                (menu) => (                  <button                    key={menu}                    type="button"                    onClick={() => setActiveMenu((prev) => (prev === menu ? null : menu))}                    className={`px-2 py-1 rounded text-[11px] whitespace-nowrap ${                      activeMenu === menu                        ? "bg-[#2f343e] text-white"                        : "text-[#c8cdd6] hover:bg-[#252830]"                    }`}                  >                    {menu}                  </button>                )              )}            </div>          </div>          <div className="flex items-center gap-2 shrink-0">            <button              type="button"              onClick={() => setShowWelcomeStage((w) => !w)}              className="px-2.5 py-1 rounded bg-[#262a33] hover:bg-[#313642] text-[11px] text-[#e6e8ec]"            >              {showWelcomeStage ? "Open Studio Stage" : "Welcome / Quick Start"}            </button>            <select              value={workspacePreset}              onChange={(e) => setWorkspacePreset(e.target.value)}              aria-label="Workspace Preset"              className="px-2 py-1 rounded bg-[#262a33] border border-[#383e4a] text-[11px] text-[#e6e8ec]"            >              <option value="Essentials">Essentials</option>              <option value="Garment CAD Flat">Garment CAD Flat</option>              <option value="Colorway & Lab-Dip">Colorway &amp; Lab-Dip</option>              <option value="Linesheet & 50u Batch">Linesheet &amp; 50u Batch</option>            </select>            <button              type="button"              onClick={handlePopOutNewBrowserTab}              className="px-2 py-1 rounded bg-[#262a33] hover:bg-[#313642] text-[11px] text-sky-300 font-semibold"            >              New Tab ↗            </button>            {/* Minimize (—), Maximize (), Close & Auto-Save (•) */}            <div className="inline-flex items-center rounded border border-[#383e4a] bg-[#22252c] overflow-hidden">              <button                type="button"                onClick={() => setIsMaximized(false)}                title="Minimize / Dock back into /ops"                aria-label="Minimize to docked view"                className="px-2.5 py-1 text-xs font-bold text-[#c8cdd6] hover:bg-[#2f343e]"              >-</button>              <button                type="button"                onClick={() => setIsMaximized(true)}                title="Full-Screen IDE Window"                aria-label="Maximize IDE window"                className="px-2.5 py-1 text-xs font-bold border-x border-[#383e4a] bg-amber-500 text-slate-950"              >Max</button>              <button                type="button"                onClick={handleCloseWithAutoSave}                title="Close & Auto-Save to F:\AlgowearStudio\exports"                aria-label="Close and auto-save"                className="px-2.5 py-1 text-xs font-bold text-[#c8cdd6] hover:bg-rose-600 hover:text-white"              >X</button>            </div>          </div>        </div>      ) : (        /* Docked Header inside /ops */        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">          <div>            <h2 className="text-xl font-semibold">Algo Creative Studio — Modular Hub</h2>            <p className="text-xs text-slate-400">              {styleCode} — {styleName} • {READY_STUDIOS.size}/{STUDIO_MODULES.length} Studios Connected • Saves to F:\AlgowearStudio\exports            </p>          </div>          <div className="flex items-center gap-2">            {activeApp && (              <button                type="button"                onClick={() => setActiveApp(null)}                className="px-3 py-1.5 text-xs rounded bg-slate-800 hover:bg-slate-700"              >                 All 8 Studios              </button>            )}            <button              type="button"              onClick={handlePopOutNewBrowserTab}              className="px-2.5 py-1.5 text-xs rounded bg-slate-800 hover:bg-slate-700 text-sky-300 font-semibold"            >              New Tab ↗            </button>            <div className="inline-flex items-center rounded-lg border border-slate-700 bg-slate-900 overflow-hidden">              <button                type="button"                onClick={() => setIsMaximized(false)}                title="Minimize / Docked View"                aria-label="Minimize"                className="px-3 py-1.5 text-xs font-bold bg-slate-800 text-amber-400 font-semibold"              >-</button>              <button                type="button"                onClick={() => {                  setIsMaximized(true);                  if (!activeApp) setActiveApp("AlgoKora");                }}                title="Maximize to Full-Screen VectorCraft Window"                aria-label="Maximize"                className="px-3 py-1.5 text-xs font-bold border-x border-slate-700 text-slate-300 hover:bg-amber-500 hover:text-slate-950"              >Max</button>              <button                type="button"                onClick={handleCloseWithAutoSave}                title="Close & Auto-Save to F:\AlgowearStudio\exports"                aria-label="Close and auto-save"                className="px-3 py-1.5 text-xs font-bold text-slate-300 hover:bg-rose-600 hover:text-white"              >X</button>            </div>          </div>        </div>      )}      {/* Optional Menu Bar Quick Strip when a menu item is clicked */}      {isMaximized && activeMenu && (        <div className="bg-[#23272f] border-b border-[#343944] px-4 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] shrink-0">          <div className="flex items-center gap-3">            <span className="font-semibold text-amber-400 font-semibold">{activeMenu} Menu:</span>            <button              type="button"              onClick={() => {                setShowWelcomeStage(true);                setActiveMenu(null);              }}              className="px-2 py-0.5 rounded bg-[#2e333d] hover:bg-[#3a404c]"            >              New / Studio Launcher            </button>            <button              type="button"              onClick={() => {                handleCloseWithAutoSave();                setActiveMenu(null);              }}              className="px-2 py-0.5 rounded bg-[#2e333d] hover:bg-[#3a404c] text-emerald-400 font-semibold"            >SAVE</button>          </div>          <button            type="button"            onClick={() => setActiveMenu(null)}            className="text-slate-400 hover:text-white"          >            Dismiss          </button>        </div>      )}      {statusBanner && (        <div className="px-3 py-1.5 rounded bg-amber-950/60 border border-amber-700/60 text-xs text-amber-200 font-semibold shrink-0">          {statusBanner}        </div>      )}      {/* Maximized VectorCraft 3-Column IDE Body */}      {isMaximized ? (        <div className="flex-1 min-h-0 flex overflow-hidden">          {/* Narrow Left Icon Tool Rail */}          <aside className="w-10 bg-[#1a1d23] border-r border-[#2c3038] flex flex-col items-center py-1.5 gap-1 overflow-y-auto shrink-0">            {LEFT_RAIL_ICONS.map((ic, idx) => (              <button                key={ic.id}                type="button"                title={ic.label}                onClick={() => {                  if (ic.targetStudio) {                    setActiveApp(ic.targetStudio);                    setShowWelcomeStage(false);                  }                }}                className={`w-7 h-7 rounded flex items-center justify-center text-[10px] font-mono ${                  idx === 0                    ? "bg-[#3a3f4b] text-white"                    : "text-[#aeb5c2] hover:bg-[#272b34] hover:text-white"                }`}              >                {idx === 0                  ? ""                  : idx === 1                  ? ""                  : idx === 2                  ? ""                  : idx === 3                  ? ""                  : idx === 4                  ? "—"                  : idx === 5                  ? ""                  : idx === 6                  ? ""                  : idx === 7                  ? ""                  : idx === 8                  ? ""                  : idx === 9                  ? "—"                  : idx === 10                  ? " dropper".trim()[0].toUpperCase()                  : idx === 11                  ? "3D"                  : idx === 12                  ? ""                  : idx === 13                  ? ""                  : idx === 14                  ? ""                  : idx === 15                  ? "T"                  : idx === 16                  ? ""                  : ""}              </button>            ))}          </aside>          {/* Center Main Studio / Welcome Canvas */}          <main className="flex-1 min-w-0 overflow-y-auto p-3 bg-[#242830]">            {/* Studio Switcher Pills inside Full-Screen Window */}            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-3 border-b border-[#323742]">              <div className="flex flex-wrap gap-1">                {STUDIO_MODULES.map((m) => {                  const isSel = activeApp === m.id && !showWelcomeStage;                  return (                    <button                      key={m.id}                      type="button"                      onClick={() => {                        setActiveApp(m.id);                        setShowWelcomeStage(false);                      }}                      className={`px-2.5 py-1 rounded text-[11px] font-medium transition ${                        isSel                          ? "bg-amber-500 text-slate-950 font-semibold"                          : "bg-[#1b1e24] text-[#c8cdd6] hover:bg-[#2d323d]"                      }`}                    >{({"AlgoKora":"AlgoSketch","AlgoTinta":"AlgoSwatch","AlgoFolio":"AlgoLine","AlgoSutra":"AlgoDrape","AlgoKino":"AlgoReel","AlgoVellum":"AlgoSpec","ToffeeAI":"Toffee AI","AlgoNexus":"AlgoNexus"} as Record<string, string>)[m.id] ?? m.id}</button>                  );                })}              </div>              <span className="text-[11px] text-[#9aa2b1]">                {styleCode} • {styleName}              </span>            </div>            {showWelcomeStage || !activeApp ? (              <div className="max-w-4xl mx-auto py-8 px-4 space-y-6">                <div className="text-center space-y-2">                  <h3 className="text-2xl font-bold text-white">Welcome to AlgoWear Studio</h3>                  <p className="text-xs text-[#a5aebd]">                    Vector CAD, Colorways, Linesheets, 3D Material &amp; Motion — fast, modular, and F:\-synced.                  </p>                  <div className="flex items-center justify-center gap-3 pt-2">                    <button                      type="button"                      onClick={() => {                        setActiveApp("AlgoKora");                        setShowWelcomeStage(false);                      }}                      className="px-4 py-2 rounded bg-[#e04836] hover:bg-[#c93b2b] text-white text-xs font-semibold"                    >                      New Garment Flat                    </button>                    <button                      type="button"                      onClick={() => {                        setActiveApp("AlgoFolio");                        setShowWelcomeStage(false);                      }}                      className="px-4 py-2 rounded bg-[#323742] hover:bg-[#3d4350] text-white text-xs font-semibold"                    >                      Open Linesheet                    </button>                  </div>                </div>                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">                  {STUDIO_MODULES.map((m) => (                    <button                      key={m.id}                      type="button"                      onClick={() => {                        setActiveApp(m.id);                        setShowWelcomeStage(false);                      }}                      className="p-3 rounded bg-[#1b1e24] hover:bg-[#262b34] border border-[#2f3440] text-left space-y-1"                    >                      <div className="font-semibold text-xs text-white">{m.title}</div>                      <div className="text-[10px] text-amber-400 font-semibold">{m.badge}</div>                    </button>                  ))}                </div>              </div>            ) : (              <>                {activeApp === "AlgoKora" && (                  <AlgoSketchStudio                    styleCode={styleCode}                    styleName={styleName}                    shapes={shapes}                    setShapes={setShapes}                    onStatus={setStatusBanner}                    isMaximized={true}
-                    onBackToHub={() => { setActiveApp(null); setIsMaximized(false); }}                  />                )}                {activeApp === "AlgoTinta" && (                  <AlgoSwatchStudio                    styleCode={styleCode}                    styleName={styleName}                    onStatus={setStatusBanner}                  />                )}                {activeApp === "AlgoFolio" && (                  <AlgoLineStudio                    styleCode={styleCode}                    setStyleCode={setStyleCode}                    styleName={styleName}                    setStyleName={setStyleName}                    buyerBrand={buyerBrand}                    setBuyerBrand={setBuyerBrand}                    targetFobInr={targetFobInr}                    setTargetFobInr={setTargetFobInr}                    fabricSpec={fabricSpec}                    fabricGsm={fabricGsm}                    shapes={shapes}                    onStatus={setStatusBanner}                  />                )}                {activeApp === "AlgoSutra" && (                  <AlgoDrapeStudio                    styleCode={styleCode}                    styleName={styleName}                    fabricSpec={fabricSpec}                    setFabricSpec={setFabricSpec}                    fabricGsm={fabricGsm}                    setFabricGsm={setFabricGsm}                    shrinkage={shrinkage}                    setShrinkage={setShrinkage}                    targetFobInr={targetFobInr}                    shapes={shapes}                    onStatus={setStatusBanner}                  />                )}                {activeApp === "AlgoKino" && (                  <AlgoReelStudio                    styleCode={styleCode}                    styleName={styleName}                    buyerBrand={buyerBrand}                    fabricGsm={fabricGsm}                    targetFobInr={targetFobInr}                    onStatus={setStatusBanner}                  />                )}                            {activeApp === "AlgoVellum" && (
-              <AlgoVellumStudio
-                styleCode={styleCode}
-                styleName={styleName}
-                buyerBrand={buyerBrand}
-                fabricSpec={fabricSpec}
-                fabricGsm={fabricGsm}
-                shrinkage={shrinkage}
-                targetFobInr={targetFobInr}
-                shapes={shapes}
-                onStatus={setStatusBanner}
-              />
-            )}
-                {!READY_STUDIOS.has(activeApp) && (                  <div className="p-5 rounded bg-[#1b1e24] border border-[#2f3440] text-xs space-y-2">                    <div className="text-sm font-semibold text-white">{currentModule?.title}</div>                    <p className="text-[#a5aebd]">                      This studio module is queued next in your 8-studio suite.                    </p>                  </div>                )}              </>            )}          </main>          {/* Right Docked Inspector Panel (Properties | Layers | Libraries) */}          <aside className="w-64 bg-[#1a1d23] border-l border-[#2c3038] flex flex-col shrink-0">            <div className="flex items-center border-b border-[#2c3038] text-[11px]">              {(["Properties", "Layers", "Libraries"] as RightInspectorTab[]).map((tab) => (                <button                  key={tab}                  type="button"                  onClick={() => setRightTab(tab)}                  className={`flex-1 py-2 text-center font-medium border-b-2 ${                    rightTab === tab                      ? "border-amber-400 text-white bg-[#22262e]"                      : "border-transparent text-[#9aa2b1] hover:text-white"                  }`}                >                  {tab}                </button>              ))}            </div>            <div className="flex-1 overflow-y-auto p-3 text-xs space-y-2.5">              {rightTab === "Properties" && (                <div className="space-y-2 text-[11px]">                  <div className="font-semibold text-white">Style &amp; Spec Properties</div>                  <div className="p-2 rounded bg-[#14171c] border border-[#2a2e38] space-y-1">                    <div className="text-[#9aa2b1]">Style Code: <span className="text-white">{styleCode}</span></div>                    <div className="text-[#9aa2b1]">Fabric: <span className="text-white">{fabricGsm} GSM</span></div>                    <div className="text-[#9aa2b1]">Target FOB: <span className="text-emerald-400">{targetFobInr}</span></div>                    <div className="text-[#9aa2b1]">Shapes: <span className="text-amber-400 font-semibold">{shapes.length}</span></div>                  </div>                </div>              )}              {rightTab === "Layers" && (                <div className="space-y-1.5 text-[11px]">                  <div className="font-semibold text-white">Vector Shapes ({shapes.length})</div>                  {shapes.length === 0 ? (                    <div className="text-[#8b93a2] py-4 text-center">No vector shapes yet.</div>                  ) : (                    shapes.map((s) => (                      <div                        key={s.id}                        className="p-2 rounded bg-[#14171c] border border-[#2a2e38] flex items-center justify-between"                      >                        <span className="truncate text-[#e6e8ec]">{s.name}</span>                        <span                          style={{ backgroundColor: s.stroke }}                          className="w-3 h-3 rounded-full shrink-0"                        />                      </div>                    ))                  )}                </div>              )}              {rightTab === "Libraries" && (                <div className="space-y-1.5 text-[11px]">                  <div className="font-semibold text-white">Pantone Swatch Library</div>                  {PANTONE_LIBRARY.map((sw) => (                    <div                      key={sw.code}                      className="p-1.5 rounded bg-[#14171c] border border-[#2a2e38] flex items-center gap-2"                    >                      <span                        style={{ backgroundColor: sw.hex }}                        className="w-4 h-4 rounded border border-white/20 shrink-0"                      />                      <span className="truncate">{sw.code} — {sw.name}</span>                    </div>                  ))}                </div>              )}            </div>          </aside>        </div>      ) : (        /* Docked /ops View */        <>          {!activeApp && (            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">              {STUDIO_MODULES.map((m) => {                const isReady = READY_STUDIOS.has(m.id);                return (                  <button                    key={m.id}                    type="button"                    onClick={() => {                      setActiveApp(m.id);                      setIsMaximized(true);                    }}                    className={`text-left p-4 rounded-lg border transition flex flex-col justify-between gap-3 ${isLightTheme ? "bg-white text-slate-900 border-stone-300 hover:border-amber-600 shadow-xs" : "bg-slate-900 text-white border-slate-800 hover:border-amber-500/70"}`}                  >                    <span className={`font-semibold text-sm leading-snug ${isLightTheme ? "text-slate-900" : "text-white"}`}>{m.title}</span>                    <span                      className={`self-start text-[10px] px-2.5 py-1 rounded font-semibold tracking-wide ${isLightTheme ? "bg-amber-100 text-amber-950 border border-amber-300" : "bg-slate-800 text-amber-300 border border-slate-700"}`}                    >                      {isReady ? m.badge : `${m.badge} • Next Module`}                    </span>                  </button>                );              })}            </div>          )}          {activeApp && currentModule && (            <div className="text-xs font-semibold text-amber-400">{currentModule.title}</div>          )}          {activeApp === "AlgoKora" && (            <AlgoSketchStudio              styleCode={styleCode}              styleName={styleName}              shapes={shapes}              setShapes={setShapes}              onStatus={setStatusBanner}              isMaximized={false}
-                    onBackToHub={() => { setActiveApp(null); setIsMaximized(false); }}            />          )}          {activeApp === "AlgoTinta" && (            <AlgoSwatchStudio              styleCode={styleCode}              styleName={styleName}              onStatus={setStatusBanner}            />          )}          {activeApp === "AlgoFolio" && (            <AlgoLineStudio              styleCode={styleCode}              setStyleCode={setStyleCode}              styleName={styleName}              setStyleName={setStyleName}              buyerBrand={buyerBrand}              setBuyerBrand={setBuyerBrand}              targetFobInr={targetFobInr}              setTargetFobInr={setTargetFobInr}              fabricSpec={fabricSpec}              fabricGsm={fabricGsm}              shapes={shapes}              onStatus={setStatusBanner}            />          )}          {activeApp === "AlgoSutra" && (            <AlgoDrapeStudio              styleCode={styleCode}              styleName={styleName}              fabricSpec={fabricSpec}              setFabricSpec={setFabricSpec}              fabricGsm={fabricGsm}              setFabricGsm={setFabricGsm}              shrinkage={shrinkage}              setShrinkage={setShrinkage}              targetFobInr={targetFobInr}              shapes={shapes}              onStatus={setStatusBanner}            />          )}          {activeApp === "AlgoKino" && (            <AlgoReelStudio              styleCode={styleCode}              styleName={styleName}              buyerBrand={buyerBrand}              fabricGsm={fabricGsm}              targetFobInr={targetFobInr}              onStatus={setStatusBanner}            />          )}          {activeApp && !READY_STUDIOS.has(activeApp) && (            <div className="p-4 rounded-lg bg-slate-900 border border-slate-800 text-xs space-y-2">              <div className="text-sm font-semibold text-white">{currentModule?.title}</div>              <p className="text-slate-300">                This studio module is queued next in your 8-studio suite.              </p>            </div>          )}        </>      )}      {/* Bottom IDE Status Bar (when Maximized) */}      {isMaximized && (        <div className="h-7 bg-[#181a1f] border-t border-[#2c3038] px-3 flex items-center justify-between text-[11px] text-[#aeb5c2] shrink-0">          <div className="truncate">            <span className="text-sky-400 mr-1.5">?</span>            Click to select object • Shift+Click multi-select • Esc to minimize • • auto-saves to F:\          </div>          <div className="flex items-center gap-3 font-mono text-[10px] text-[#9aa2b1] shrink-0">            <span>100%</span>            <span>0</span>            <span>{activeApp || "Hub"}</span>            <span>ui 5.5 ms</span>          </div>        </div>      )}    </div>  );}
+    const h = () => {
+      setActiveApp(null);
+      setIsMaximized(false);
+    };
+    window.addEventListener("algowear:back-to-hub", h);
+    return () => window.removeEventListener("algowear:back-to-hub", h);
+  }, []);
 
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(STUDIO_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.shapes)) setShapes(parsed.shapes);
+        if (parsed.styleCode) setStyleCode(parsed.styleCode);
+        if (parsed.styleName) setStyleName(parsed.styleName);
+      }
+    } catch {
+      // Ignore storage read errors
+    }
+  }, []);
 
+  const handleSaveAndExport = async () => {
+    try {
+      localStorage.setItem(
+        STUDIO_STORAGE_KEY,
+        JSON.stringify({ styleCode, styleName, shapes })
+      );
+    } catch {
+      // Ignore storage write errors
+    }
+    await saveToFDrive(
+      `${styleCode}_AutoSave.json`,
+      JSON.stringify(
+        {
+          styleCode,
+          styleName,
+          buyerBrand,
+          targetFobInr,
+          fabricSpec,
+          fabricGsm,
+          shrinkage,
+          shapes,
+          activeStudio: activeApp,
+          savedAt: new Date().toISOString(),
+        },
+        null,
+        2
+      ),
+      styleCode,
+      setStatusBanner
+    );
+  };
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable);
 
+      if (e.key === "F1") {
+        e.preventDefault();
+        setOpenMenu(null);
+        setHelpModalTab("GUIDE");
+        return;
+      }
 
+      if (e.key === "Escape") {
+        setOpenMenu(null);
+        if (helpModalTab) {
+          setHelpModalTab(null);
+          return;
+        }
+        if (isMaximized) {
+          setIsMaximized(false);
+        }
+        return;
+      }
 
+      if (typeof e.key !== "string" || !e.key) return;
 
+      const keyLower = e.key.toLowerCase();
 
+      if (!isTyping && e.altKey && !e.ctrlKey && !e.metaKey) {
+        if (keyLower === "n") {
+          e.preventDefault();
+          setOpenMenu(null);
+          dispatchShellCommand("OPEN_NEW_DOC");
+          return;
+        }
+        if (keyLower === "s") {
+          e.preventDefault();
+          setOpenMenu(null);
+          void handleSaveAndExport();
+          return;
+        }
+        if (keyLower === "b") {
+          e.preventDefault();
+          setOpenMenu(null);
+          dispatchShellCommand("EXPORT_BOM");
+          return;
+        }
+        if (keyLower === "z") {
+          e.preventDefault();
+          setOpenMenu(null);
+          dispatchShellCommand("UNDO");
+          return;
+        }
+        if (keyLower === "y") {
+          e.preventDefault();
+          setOpenMenu(null);
+          dispatchShellCommand("REDO");
+          return;
+        }
+        if (keyLower === "m") {
+          e.preventDefault();
+          setOpenMenu(null);
+          dispatchShellCommand("TOGGLE_MIRROR");
+          return;
+        }
+        if (e.key === "0") {
+          e.preventDefault();
+          setOpenMenu(null);
+          dispatchShellCommand("ZOOM_100");
+          return;
+        }
+        if (e.key === "Backspace" || e.key === "Delete") {
+          e.preventDefault();
+          setOpenMenu(null);
+          dispatchShellCommand(
+            e.shiftKey ? "CLEAR_BOARD" : "DELETE_SELECTED"
+          );
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
 
+  useEffect(() => {
+    if (!openMenu) return;
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (
+        menuBarRef.current &&
+        !menuBarRef.current.contains(event.target as Node)
+      ) {
+        setOpenMenu(null);
+      }
+    };
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, [openMenu]);
 
+  const runAction = (fn?: () => void) => {
+    setOpenMenu(null);
+    fn?.();
+  };
 
+  const runShellTool = (tool: SketchToolId) => {
+    setOpenMenu(null);
+    dispatchShellCommand("SET_TOOL", tool);
+  };
 
+  const runShellAction = (action: ShellMenuCommand["action"]) => {
+    setOpenMenu(null);
+    dispatchShellCommand(action);
+  };
 
+  const currentModule = STUDIO_MODULES.find((m) => m.id === activeApp);
 
+  const switcherBarClass = isLightTheme
+    ? "h-9 bg-[#f3efe6] border-b border-[#dcd5c7] text-[#1d211e]"
+    : "h-9 bg-[#181a1f] border-b border-[#2c3038] text-[#e6e8ec]";
 
+  const menuBtnIdle = isLightTheme
+    ? "text-[#2c2823] hover:bg-[#e5decb]"
+    : "text-slate-200 hover:bg-slate-800";
 
+  const menuBtnActive = isLightTheme
+    ? "bg-[#2f4538] text-white font-semibold"
+    : "bg-slate-800 text-amber-300 font-semibold";
+
+  const menuSurface = isLightTheme
+    ? "border-[#cfc6b6] bg-white text-[#1d211e]"
+    : "border-slate-700 bg-slate-900 text-slate-100";
+
+  const menuItemClass = isLightTheme
+    ? "hover:bg-[#eae3d5] text-[#1d211e]"
+    : "hover:bg-slate-800 text-slate-200";
+
+  const dividerClass = isLightTheme
+    ? "my-1 border-t border-[#e5decb]"
+    : "my-1 border-t border-slate-800";
+
+  const secondaryBtnClass = isLightTheme
+    ? "px-2.5 py-0.5 rounded bg-white hover:bg-[#e9e2d4] border border-[#cfc6b6] text-[11px] text-[#1d211e]"
+    : "px-2.5 py-0.5 rounded bg-[#262a33] hover:bg-[#313642] text-[11px] text-[#e6e8ec]";
+
+  const saveBtnClass = isLightTheme
+    ? "px-2.5 py-0.5 rounded bg-white hover:bg-[#e9e2d4] border border-[#cfc6b6] text-[11px] text-[#1f3b2c] font-semibold"
+    : "px-2.5 py-0.5 rounded bg-[#262a33] hover:bg-[#313642] text-[11px] text-emerald-400 font-semibold";
+
+  const bodySurfaceClass = isLightTheme
+    ? "bg-[#faf8f5] text-[#1d211e]"
+    : "bg-[#242830] text-[#e6e8ec]";
+
+  const cardClass = isLightTheme
+    ? "text-left p-4 rounded-lg border border-[#d6cfc0] bg-white hover:border-[#2f4538] transition flex flex-col justify-between gap-2 shadow-2xs"
+    : "text-left p-4 rounded-lg border border-[#323742] bg-[#1b1e24] hover:border-amber-500/70 transition flex flex-col justify-between gap-2";
+
+  const cardTitleClass = isLightTheme
+    ? "text-xs font-bold text-[#2f4538]"
+    : "text-xs font-bold text-amber-400";
+
+  const cardSubtitleClass = isLightTheme
+    ? "font-semibold text-xs text-[#1d211e]"
+    : "font-semibold text-xs text-white";
+
+  const cardBadgeClass = isLightTheme
+    ? "self-start text-[10px] px-2 py-0.5 rounded bg-[#f3efe6] text-[#4a4339] border border-[#dcd5c7] font-medium"
+    : "self-start text-[10px] px-2 py-0.5 rounded bg-[#262b34] text-[#c8cdd6] font-medium";
+
+  const renderMenuTrigger = (key: TopMenuKey, label: string) => {
+    const isOpen = openMenu === key;
+    return (
+      <button
+        type="button"
+        onClick={() => setOpenMenu((prev) => (prev === key ? null : key))}
+        onMouseEnter={() => {
+          if (openMenu && openMenu !== key) {
+            setOpenMenu(key);
+          }
+        }}
+        aria-expanded={isOpen}
+        aria-haspopup="menu"
+        className={`rounded px-2 py-0.5 text-[11px] whitespace-nowrap transition ${
+          isOpen ? menuBtnActive : menuBtnIdle
+        }`}
+      >
+        {label}
+      </button>
+    );
+  };
+
+  const studioSwitcherBar = (
+    <div
+      className={`${switcherBarClass} px-2.5 flex items-center justify-between gap-2 text-xs shrink-0`}
+    >
+      <div ref={menuBarRef} className="relative flex items-center gap-0.5">
+        <span
+          className="mr-1.5 inline-flex h-5 w-5 items-center justify-center rounded border border-amber-500/40 bg-amber-500/20 text-[10px] font-bold text-amber-500"
+          title="AlgoSketch Vector CAD"
+        >
+          Ai
+        </span>
+
+        <div className="relative">
+          {renderMenuTrigger("file", "File")}
+          {openMenu === "file" && (
+            <div
+              role="menu"
+              aria-label="File Menu"
+              className={`absolute left-0 top-full z-40 mt-1 min-w-[195px] rounded border py-1 shadow-xl ${menuSurface}`}
+            >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => runShellAction("OPEN_NEW_DOC")}
+                className={`flex w-full items-center justify-between px-3 py-1.5 text-left transition ${menuItemClass}`}
+              >
+                <span>New Doc</span>
+                <span className="font-mono text-[9px] opacity-60">Alt+N</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() =>
+                  runAction(() => {
+                    setActiveApp("AlgoVellum");
+                    setStatusBanner(`Opened BOM & Spec for ${styleCode}`);
+                  })
+                }
+                className={`flex w-full items-center justify-between px-3 py-1.5 text-left transition ${menuItemClass}`}
+              >
+                <span>Open BOM / Spec</span>
+              </button>
+              <div className={dividerClass} />
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => runAction(() => void handleSaveAndExport())}
+                className={`flex w-full items-center justify-between px-3 py-1.5 text-left transition ${menuItemClass}`}
+              >
+                <span>Save &amp; Export</span>
+                <span className="font-mono text-[9px] opacity-60">Alt+S</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => runShellAction("EXPORT_BOM")}
+                className={`flex w-full items-center justify-between px-3 py-1.5 text-left transition ${menuItemClass}`}
+              >
+                <span>Export BOM</span>
+                <span className="font-mono text-[9px] opacity-60">Alt+B</span>
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="relative">
+          {renderMenuTrigger("edit", "Edit")}
+          {openMenu === "edit" && (
+            <div
+              role="menu"
+              aria-label="Edit Menu"
+              className={`absolute left-0 top-full z-40 mt-1 min-w-[195px] rounded border py-1 shadow-xl ${menuSurface}`}
+            >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => runShellAction("UNDO")}
+                className={`flex w-full items-center justify-between px-3 py-1.5 text-left transition ${menuItemClass}`}
+              >
+                <span>Undo</span>
+                <span className="font-mono text-[9px] opacity-60">Alt+Z</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => runShellAction("REDO")}
+                className={`flex w-full items-center justify-between px-3 py-1.5 text-left transition ${menuItemClass}`}
+              >
+                <span>Redo</span>
+                <span className="font-mono text-[9px] opacity-60">Alt+Y</span>
+              </button>
+              <div className={dividerClass} />
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => runShellAction("DELETE_SELECTED")}
+                className={`flex w-full items-center justify-between px-3 py-1.5 text-left transition ${menuItemClass}`}
+              >
+                <span>Delete Selected</span>
+                <span className="font-mono text-[9px] opacity-60">Alt+Del</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => runShellAction("CLEAR_BOARD")}
+                className={`flex w-full items-center justify-between px-3 py-1.5 text-left transition ${menuItemClass}`}
+              >
+                <span>Clear Board</span>
+                <span className="font-mono text-[9px] opacity-60">
+                  Alt+Shift+Del
+                </span>
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="relative">
+          {renderMenuTrigger("object", "Object")}
+          {openMenu === "object" && (
+            <div
+              role="menu"
+              aria-label="Object Menu"
+              className={`absolute left-0 top-full z-40 mt-1 min-w-[190px] rounded border py-1 shadow-xl ${menuSurface}`}
+            >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => runShellTool("rotate")}
+                className={`flex w-full items-center justify-between px-3 py-1.5 text-left transition ${menuItemClass}`}
+              >
+                <span>Rotate</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => runShellTool("scale")}
+                className={`flex w-full items-center justify-between px-3 py-1.5 text-left transition ${menuItemClass}`}
+              >
+                <span>Scale</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => runShellTool("reflect_copy")}
+                className={`flex w-full items-center justify-between px-3 py-1.5 text-left transition ${menuItemClass}`}
+              >
+                <span>Reflect Copy</span>
+              </button>
+              <div className={dividerClass} />
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => runShellTool("seam_allowance")}
+                className={`flex w-full items-center justify-between px-3 py-1.5 text-left transition ${menuItemClass}`}
+              >
+                <span>Seam Allowance</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => runShellTool("grainline")}
+                className={`flex w-full items-center justify-between px-3 py-1.5 text-left transition ${menuItemClass}`}
+              >
+                <span>Grainline</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => runShellTool("notch")}
+                className={`flex w-full items-center justify-between px-3 py-1.5 text-left transition ${menuItemClass}`}
+              >
+                <span>Notch</span>
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="relative">
+          {renderMenuTrigger("type", "Type")}
+          {openMenu === "type" && (
+            <div
+              role="menu"
+              aria-label="Type Menu"
+              className={`absolute left-0 top-full z-40 mt-1 min-w-[185px] rounded border py-1 shadow-xl ${menuSurface}`}
+            >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => runShellTool("type")}
+                className={`flex w-full items-center justify-between px-3 py-1.5 text-left transition ${menuItemClass}`}
+              >
+                <span>Callout Text</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => runShellTool("dimension_pom")}
+                className={`flex w-full items-center justify-between px-3 py-1.5 text-left transition ${menuItemClass}`}
+              >
+                <span>POM Dimension</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => runShellTool("grade_rule_point")}
+                className={`flex w-full items-center justify-between px-3 py-1.5 text-left transition ${menuItemClass}`}
+              >
+                <span>Grade Rule Point</span>
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="relative">
+          {renderMenuTrigger("select", "Select")}
+          {openMenu === "select" && (
+            <div
+              role="menu"
+              aria-label="Select Menu"
+              className={`absolute left-0 top-full z-40 mt-1 min-w-[180px] rounded border py-1 shadow-xl ${menuSurface}`}
+            >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => runShellTool("select")}
+                className={`flex w-full items-center justify-between px-3 py-1.5 text-left transition ${menuItemClass}`}
+              >
+                <span>Select</span>
+                <span className="font-mono text-[9px] opacity-60">V</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => runShellTool("direct_select")}
+                className={`flex w-full items-center justify-between px-3 py-1.5 text-left transition ${menuItemClass}`}
+              >
+                <span>Direct Select</span>
+                <span className="font-mono text-[9px] opacity-60">A</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => runShellTool("group_select")}
+                className={`flex w-full items-center justify-between px-3 py-1.5 text-left transition ${menuItemClass}`}
+              >
+                <span>Group Select</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => runShellTool("lasso_select")}
+                className={`flex w-full items-center justify-between px-3 py-1.5 text-left transition ${menuItemClass}`}
+              >
+                <span>Lasso</span>
+                <span className="font-mono text-[9px] opacity-60">Q</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => runShellTool("magic_wand_select")}
+                className={`flex w-full items-center justify-between px-3 py-1.5 text-left transition ${menuItemClass}`}
+              >
+                <span>Magic Wand</span>
+                <span className="font-mono text-[9px] opacity-60">Y</span>
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="relative">
+          {renderMenuTrigger("view", "View")}
+          {openMenu === "view" && (
+            <div
+              role="menu"
+              aria-label="View Menu"
+              className={`absolute left-0 top-full z-40 mt-1 min-w-[185px] rounded border py-1 shadow-xl ${menuSurface}`}
+            >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => runShellAction("TOGGLE_SNAP")}
+                className={`flex w-full items-center justify-between px-3 py-1.5 text-left transition ${menuItemClass}`}
+              >
+                <span>Snap</span>
+                <span className="font-mono text-[9px] opacity-75">Toggle</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => runShellAction("TOGGLE_MIRROR")}
+                className={`flex w-full items-center justify-between px-3 py-1.5 text-left transition ${menuItemClass}`}
+              >
+                <span>Mirror</span>
+                <span className="font-mono text-[9px] opacity-60">Alt+M</span>
+              </button>
+              <div className={dividerClass} />
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => runShellAction("TOGGLE_GRID")}
+                className={`flex w-full items-center justify-between px-3 py-1.5 text-left transition ${menuItemClass}`}
+              >
+                <span>Grid</span>
+                <span className="font-mono text-[9px] opacity-75">Toggle</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => runShellAction("TOGGLE_RULERS")}
+                className={`flex w-full items-center justify-between px-3 py-1.5 text-left transition ${menuItemClass}`}
+              >
+                <span>Rulers</span>
+                <span className="font-mono text-[9px] opacity-75">Toggle</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => runShellAction("TOGGLE_TILES")}
+                className={`flex w-full items-center justify-between px-3 py-1.5 text-left transition ${menuItemClass}`}
+              >
+                <span>Tiles</span>
+                <span className="font-mono text-[9px] opacity-75">Toggle</span>
+              </button>
+              <div className={dividerClass} />
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => runShellAction("ZOOM_100")}
+                className={`flex w-full items-center justify-between px-3 py-1.5 text-left transition ${menuItemClass}`}
+              >
+                <span>Zoom 100%</span>
+                <span className="font-mono text-[9px] opacity-60">Alt+0</span>
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="relative">
+          {renderMenuTrigger("help", "Help")}
+          {openMenu === "help" && (
+            <div
+              role="menu"
+              aria-label="Help Menu"
+              className={`absolute left-0 top-full z-40 mt-1 min-w-[235px] rounded border py-1 shadow-xl ${menuSurface}`}
+            >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => runAction(() => setHelpModalTab("GUIDE"))}
+                className={`flex w-full items-center justify-between px-3 py-1.5 text-left transition ${menuItemClass}`}
+              >
+                <span>AlgoSketch Workspace Guide</span>
+                <span className="font-mono text-[9px] opacity-60">F1</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => runAction(() => setHelpModalTab("WORKFLOWS"))}
+                className={`flex w-full items-center justify-between px-3 py-1.5 text-left transition ${menuItemClass}`}
+              >
+                <span>Step-by-Step Workflows</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => runAction(() => setHelpModalTab("SHORTCUTS"))}
+                className={`flex w-full items-center justify-between px-3 py-1.5 text-left transition ${menuItemClass}`}
+              >
+                <span>Shortcuts &amp; Hover Zones</span>
+              </button>
+              <div className={dividerClass} />
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => runAction(() => setHelpModalTab("TOFFEE_AI"))}
+                className={`flex w-full items-center justify-between px-3 py-1.5 text-left font-semibold text-amber-500 transition ${menuItemClass}`}
+              >
+                <span>Ask Toffee AI Co-Pilot</span>
+              </button>
+              <div className={dividerClass} />
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() =>
+                  runAction(() =>
+                    setStatusBanner(
+                      "AlgoSketch Vector CAD • Algowear Tex Fashion 360 (296 Parametric Silhouettes)"
+                    )
+                  )
+                }
+                className={`flex w-full items-center justify-between px-3 py-1.5 text-left transition ${menuItemClass}`}
+              >
+                <span>About AlgoSketch</span>
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="flex items-center gap-1.5 shrink-0">
+        {activeApp && (
+          <button
+            type="button"
+            onClick={() => setActiveApp(null)}
+            className={secondaryBtnClass}
+          >
+            Studio Hub
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => void handleSaveAndExport()}
+          className={saveBtnClass}
+        >
+          Save F:\
+        </button>
+        <button
+          type="button"
+          onClick={() => setIsMaximized((v) => !v)}
+          className="px-2.5 py-0.5 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-bold"
+        >
+          {isMaximized ? "Exit Full Screen" : "Full Screen"}
+        </button>
+      </div>
+    </div>
+  );
+
+  const activeStudioContent = (
+    <>
+      {statusBanner && (
+        <div
+          className={`px-3 py-0.5 border-b text-[11px] font-semibold shrink-0 flex items-center justify-between ${
+            isLightTheme
+              ? "bg-amber-100 border-amber-300 text-amber-950"
+              : "bg-amber-950/70 border-amber-700/60 text-amber-200"
+          }`}
+        >
+          <span>{statusBanner}</span>
+          <button
+            type="button"
+            onClick={() => setStatusBanner("")}
+            aria-label="Dismiss status message"
+            className="ml-2 text-[10px] opacity-75 hover:opacity-100"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      {!activeApp && (
+        <div className={`flex-1 min-h-0 overflow-y-auto p-3 ${bodySurfaceClass}`}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {STUDIO_MODULES.map((m) => {
+              const isReady = READY_STUDIOS.has(m.id);
+              const label = MODULE_LABELS[m.id] ?? m.title;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setActiveApp(m.id)}
+                  className={cardClass}
+                >
+                  <div className={cardTitleClass}>{label}</div>
+                  <span className={cardSubtitleClass}>{m.title}</span>
+                  <span className={cardBadgeClass}>
+                    {isReady ? m.badge : `${m.badge} • Open Module`}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {activeApp === "AlgoKora" && (
+        <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+          <SilhouetteStudioShell
+            isLightTheme={isLightTheme}
+            menuCommand={menuCommand}
+            onMenuCommandHandled={setStatusBanner}
+          />
+        </div>
+      )}
+
+      {activeApp === "AlgoTinta" && (
+        <div className={`flex-1 min-h-0 overflow-y-auto p-3 ${bodySurfaceClass}`}>
+          <AlgoSwatchStudio
+            styleCode={styleCode}
+            styleName={styleName}
+            onStatus={setStatusBanner}
+          />
+        </div>
+      )}
+
+      {activeApp === "AlgoFolio" && (
+        <div className={`flex-1 min-h-0 overflow-y-auto p-3 ${bodySurfaceClass}`}>
+          <AlgoLineStudio
+            styleCode={styleCode}
+            setStyleCode={setStyleCode}
+            styleName={styleName}
+            setStyleName={setStyleName}
+            buyerBrand={buyerBrand}
+            setBuyerBrand={setBuyerBrand}
+            targetFobInr={targetFobInr}
+            setTargetFobInr={setTargetFobInr}
+            fabricSpec={fabricSpec}
+            fabricGsm={fabricGsm}
+            shapes={shapes}
+            onStatus={setStatusBanner}
+          />
+        </div>
+      )}
+
+      {activeApp === "AlgoSutra" && (
+        <div className={`flex-1 min-h-0 overflow-y-auto p-3 ${bodySurfaceClass}`}>
+          <AlgoDrapeStudio
+            styleCode={styleCode}
+            styleName={styleName}
+            fabricSpec={fabricSpec}
+            setFabricSpec={setFabricSpec}
+            fabricGsm={fabricGsm}
+            setFabricGsm={setFabricGsm}
+            shrinkage={shrinkage}
+            setShrinkage={setShrinkage}
+            targetFobInr={targetFobInr}
+            shapes={shapes}
+            onStatus={setStatusBanner}
+          />
+        </div>
+      )}
+
+      {activeApp === "AlgoKino" && (
+        <div className={`flex-1 min-h-0 overflow-y-auto p-3 ${bodySurfaceClass}`}>
+          <AlgoReelStudio
+            styleCode={styleCode}
+            styleName={styleName}
+            buyerBrand={buyerBrand}
+            fabricGsm={fabricGsm}
+            targetFobInr={targetFobInr}
+            onStatus={setStatusBanner}
+          />
+        </div>
+      )}
+
+      {activeApp === "AlgoVellum" && (
+        <div className={`flex-1 min-h-0 overflow-y-auto p-3 ${bodySurfaceClass}`}>
+          <AlgoVellumStudio
+            styleCode={styleCode}
+            styleName={styleName}
+            buyerBrand={buyerBrand}
+            fabricSpec={fabricSpec}
+            fabricGsm={fabricGsm}
+            shrinkage={shrinkage}
+            targetFobInr={targetFobInr}
+            shapes={shapes}
+            onStatus={setStatusBanner}
+          />
+        </div>
+      )}
+
+      {activeApp && !READY_STUDIOS.has(activeApp) && (
+        <div className={`flex-1 min-h-0 overflow-y-auto p-4 ${bodySurfaceClass}`}>
+          <div
+            className={`max-w-xl p-4 rounded-lg border text-xs space-y-2 ${
+              isLightTheme
+                ? "bg-white border-[#d6cfc0] text-[#1d211e]"
+                : "bg-[#1b1e24] border-[#2f3440] text-white"
+            }`}
+          >
+            <div className="text-sm font-semibold">
+              {currentModule?.title ?? MODULE_LABELS[activeApp] ?? activeApp}
+            </div>
+            <p className={isLightTheme ? "text-[#5d554b]" : "text-[#a5aebd]"}>
+              {activeApp} module workspace is active for {styleCode}.
+            </p>
+          </div>
+        </div>
+      )}
+    </>
+  );
+
+  const helpModalNode = helpModalTab ? (
+    <AlgoSketchHelpModal
+      initialTab={helpModalTab}
+      styleCode={styleCode}
+      styleName={styleName}
+      fabricSpec={fabricSpec}
+      fabricGsm={fabricGsm}
+      buyerBrand={buyerBrand}
+      isLightTheme={isLightTheme}
+      onClose={() => setHelpModalTab(null)}
+    />
+  ) : null;
+
+  if (isMaximized) {
+    return (
+      <div
+        className={`fixed inset-0 z-50 h-dvh w-screen overflow-hidden flex flex-col select-none ${
+          isLightTheme
+            ? "bg-[#faf8f5] text-[#1d211e]"
+            : "bg-[#1e2126] text-[#e6e8ec]"
+        }`}
+      >
+        {studioSwitcherBar}
+        {activeStudioContent}
+        {helpModalNode}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`rounded-xl border overflow-hidden flex flex-col h-[calc(100dvh-130px)] min-h-[580px] ${
+        isLightTheme
+          ? "bg-[#faf8f5] text-[#1d211e] border-[#dcd5c7]"
+          : "bg-[#1e2126] text-[#e6e8ec] border-[#2c3038]"
+      }`}
+    >
+      {studioSwitcherBar}
+      {activeStudioContent}
+      {helpModalNode}
+    </div>
+  );
+}
